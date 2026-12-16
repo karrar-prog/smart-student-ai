@@ -72,10 +72,27 @@ export default function App() {
       // ignore
     }
   };
-  const [isMobileAppView] = useState(() => {
+  const [isNativeWrapper] = useState(() => {
     try {
       return (
+        window.location.search.includes('native=1') ||
+        Boolean(window.ReactNativeWebView) ||
+        window.navigator.userAgent.includes('SmartStudentApp')
+      );
+    } catch {
+      return false;
+    }
+  });
+  const [isMobileAppView] = useState(() => {
+    try {
+      const isStandalonePwa =
+        window.matchMedia?.('(display-mode: standalone)').matches ||
+        window.navigator.standalone === true;
+      return (
+        isStandalonePwa ||
         window.location.search.includes('mobile=1') ||
+        Boolean(window.ReactNativeWebView) ||
+        window.navigator.userAgent.includes('SmartStudentApp') ||
         window.navigator.userAgent.includes('Expo')
       );
     } catch {
@@ -85,6 +102,25 @@ export default function App() {
   const [theme, setTheme] = useState(
     () => localStorage.getItem('smart_student_theme') || 'dark'
   );
+
+  useEffect(() => {
+    try {
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) {
+        metaTheme.setAttribute(
+          'content',
+          theme === 'light' ? '#f8fafc' : '#020617'
+        );
+      }
+      if (window.ReactNativeWebView?.postMessage) {
+        window.ReactNativeWebView.postMessage(
+          JSON.stringify({ type: 'THEME_CHANGE', theme })
+        );
+      }
+    } catch {
+      // ignore
+    }
+  }, [theme]);
   useEffect(() => {
     document.documentElement.style.setProperty('--app-font', `'Cairo'`);
     localStorage.setItem('smart_student_font', 'Cairo');
@@ -137,7 +173,17 @@ export default function App() {
 
   return (
     <div
-      className={`h-[100dvh] w-full flex flex-col items-center justify-center p-0 md:p-3 overflow-hidden transition-colors duration-300 ${
+      style={
+        isMobileAppView && !isNativeWrapper
+          ? {
+              paddingTop: 'env(safe-area-inset-top)',
+              paddingBottom: 'env(safe-area-inset-bottom)',
+            }
+          : undefined
+      }
+      className={`h-[100dvh] w-full flex flex-col items-center justify-center ${
+        isMobileAppView ? 'p-0' : 'p-0 md:p-3'
+      } overflow-hidden transition-colors duration-300 ${
         theme === 'light'
           ? 'theme-light bg-slate-100 text-slate-900'
           : 'bg-slate-950 text-white'

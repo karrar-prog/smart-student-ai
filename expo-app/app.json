@@ -2,31 +2,70 @@
   "expo": {
     "name": "مساعد الطالب الذكي",
     "slug": "smart-student-ai",
+    "scheme": "smartstudentai",
     "version": "1.0.0",
     "orientation": "portrait",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#020617"
+    },
     "extra": {
-      "supportsRTL": true
+      "supportsRTL": true,
+      "eas": {
+        "projectId": "8038fada-b3fe-4ab4-9aa8-6dc8599c9491"
+      }
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.smartstudent.ai"
+      "bundleIdentifier": "com.smartstudent.ai",
+      "buildNumber": "1",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "يحتاج التطبيق للوصول إلى المايكروفون لتسجيل التوجيه الصوتي للمعلم.",
+        "NSCameraUsageDescription": "يحتاج التطبيق للوصول إلى الكاميرا لتصوير الدروس أو تغيير الصورة الشخصية.",
+        "NSPhotoLibraryUsageDescription": "يحتاج التطبيق للوصول إلى الصور لاختيار صور الدروس أو الصورة الشخصية.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.smartstudent.ai",
+      "versionCode": 1,
+      "icon": "./assets/icon.png",
       "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0f172a"
-      }
+      },
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.CAMERA",
+        "android.permission.MODIFY_AUDIO_SETTINGS"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
     },
     "plugins": [
       [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#020617",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 220
+        }
+      ],
+      [
         "expo-image-picker",
         {
-          "photosPermission": "يحتاج التطبيق للوصول إلى الصور لتغيير صورتك الشخصية أو رفع صورة الدرس."
+          "photosPermission": "يحتاج التطبيق للوصول إلى الصور لتغيير صورتك الشخصية أو رفع صور الدروس."
         }
       ],
       "expo-status-bar"
-    ]
+    ],
+    "owner": "karar.hasani"
   }
 }

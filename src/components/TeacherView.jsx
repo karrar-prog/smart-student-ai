@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   BookOpen,
   Upload,
@@ -74,6 +74,18 @@ export default function TeacherView({
   const mediaRecorderRef = useRef(null);
   const audioChunksRef = useRef([]);
   const recordTimerRef = useRef(null);
+
+  useEffect(() => {
+    try {
+      if (window.ReactNativeWebView?.postMessage) {
+        window.ReactNativeWebView.postMessage(
+          JSON.stringify({ type: 'REQUEST_MIC' })
+        );
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
 
   const [isTeacherModalOpen, setIsTeacherModalOpen] = useState(false);
   const [editTeacherName, setEditTeacherName] = useState('');
