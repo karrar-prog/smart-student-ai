@@ -1,14 +1,19 @@
 // ============================================================================
-// قاعدة البيانات السحابية لتطبيق Expo (React Native + Firebase Cloud Firestore)
-// مرتبطة مباشرة بمشروع smart-student-ai-iq وتتزامن بالوقت الفعلي مع جميع الأجهزة
+// قاعدة البيانات السحابية لتطبيق Expo الأصلي (Android & iOS + Firebase Firestore)
+// متوافقة 100% مع الويب عبر نفس المستند السحابي: smart_student_app/global_state
 // ============================================================================
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { initializeApp, getApps } from 'firebase/app';
 import { getFirestore, doc, setDoc, onSnapshot } from 'firebase/firestore';
+import { DEFAULT_FONT_SCALE, clampFontScale } from '../theme';
 
 const STORAGE_DB_KEY = 'smart_student_db_v1';
 const STORAGE_FB_CONFIG = 'smart_student_firebase_config';
+const STORAGE_SESSION_KEY = 'smart_student_active_session_v1';
+const STORAGE_CREDS_KEY = 'smart_student_saved_auth_creds_v1';
+const STORAGE_THEME_KEY = 'smart_student_theme_v1';
+const STORAGE_FONT_SCALE_KEY = 'smart_student_font_scale_v2';
 
 export const DEFAULT_FIREBASE_CONFIG = {
   apiKey: 'AIzaSyA-uDV7LxsWI8f8lcLHXrR5TM9pOPXRS7w',
@@ -19,56 +24,13 @@ export const DEFAULT_FIREBASE_CONFIG = {
   appId: '1:709243083057:web:af9bfd5b138f4239187810',
 };
 
-export const COLOR_THEMES = {
-  indigo: {
-    primary: '#6366f1',
-    secondary: '#9333ea',
-    swatch: '#6366f1',
-    label: 'بنفسجي',
-  },
-  emerald: {
-    primary: '#10b981',
-    secondary: '#0d9488',
-    swatch: '#10b981',
-    label: 'أخضر',
-  },
-  sky: {
-    primary: '#0ea5e9',
-    secondary: '#2563eb',
-    swatch: '#0ea5e9',
-    label: 'أزرق',
-  },
-  amber: {
-    primary: '#f59e0b',
-    secondary: '#ea580c',
-    swatch: '#f59e0b',
-    label: 'ذهبي',
-  },
-  rose: {
-    primary: '#f43f5e',
-    secondary: '#db2777',
-    swatch: '#f43f5e',
-    label: 'أحمر وردي',
-  },
-  pink: {
-    primary: '#f472b6',
-    secondary: '#d946ef',
-    swatch: '#f472b6',
-    label: 'وردي',
-  },
-  lightBrown: {
-    primary: '#C89F72',
-    secondary: '#A67B51',
-    swatch: '#C89F72',
-    label: 'بني فاتح',
-  },
-};
-
 const INITIAL_DATA = {
   adminCredentials: {
-    username: 'admin',
-    password: '123',
+    username: 'MUJTABAmk2016',
+    password: 'MK@@smart$',
   },
+  geminiApiKey: '',
+  deletedStudentIds: [],
   schools: [
     {
       id: 'sch_1',
@@ -158,8 +120,20 @@ const INITIAL_DATA = {
       icon: '🗺️',
       color: 'amber',
       profileColor: 'amber',
-      teacherName: 'أ. كرار جاسم',
+      teacherName: 'أ. حيدر كريم',
       teacherUsername: 'soc5',
+      teacherPassword: '123',
+    },
+    {
+      id: 'sub_4',
+      schoolId: 'sch_1',
+      stageId: 'stg_2',
+      name: 'الفيزياء والعلوم ⚡',
+      icon: '⚡',
+      color: 'purple',
+      profileColor: 'purple',
+      teacherName: 'أ. حسين الفيزيائي',
+      teacherUsername: 'phy6',
       teacherPassword: '123',
     },
   ],
@@ -170,94 +144,66 @@ const INITIAL_DATA = {
       stageId: 'stg_1',
       subjectId: 'sub_1',
       subjectName: 'العلوم 🔬',
-      title: 'البناء الضوئي في النباتات الخضراء 🌱',
+      title: 'البناء الضوئي في النباتات 🌿',
       fileType: 'text',
-      fileName: 'شرح_البناء_الضوئي.pdf',
+      fileName: 'ملخص_البناء_الضوئي.txt',
       rawText:
-        'تقوم النباتات الخضراء بصنع غذائها بنفسها داخل الأوراق بعملية تسمى البناء الضوئي. تحتاج النبتة إلى 4 عناصر أساسية: ضوء الشمس، الماء من التربة عبر الجذور، غاز ثنائي أوكسيد الكربون من الهواء، ومادة الكلوروفيل (اليخضور) التي تعطي الورقة لونها الأخضر. ينتج عن هذه العملية سكر الجلوكوز (غذاء النبات) وغاز الأوكسجين النقي الذي تتنفسه الكائنات الحية.',
+        'البناء الضوئي هو العملية الحيوية التي تصنع بها النباتات الخضراء غذاءها بنفسها باستخدام ضوء الشمس والماء وثنائي أوكسيد الكربون، وتتم داخل البلاستيدات الخضراء التي تحتوي على صبغة الكلوروفيل، وينتج عنها سكر الجلوكوز وغاز الأوكسجين اللازم لتنفس الكائنات الحية.',
+      imagePreview: null,
+      imagePreviews: [],
       aiSummary:
-        'تخيّل أن الورقة الخضراء في النبات هي "مطبخ ذكي" يعمل بالطاقة الشمسية! ☀️🌱\n\nفي هذا المطبخ، يجمع النبات الماء الذي يمتصه من الجذور مع غاز ثنائي أوكسيد الكربون من الهواء، وبمساعدة صبغة الكلوروفيل الخضراء وضوء الشمس، يطبخ غذاءه (السكر) ويطلق لنا هدية ثمينة جداً في الهواء وهي (غاز الأوكسجين) الذي نتنفسه!',
+        'تُعد عملية البناء الضوئي بمثابة «المطبخ السحري» للنباتات الخضراء! حيث تمتص الأوراق ضوء الشمس بواسطة صبغة الكلوروفيل الخضراء، وتمتص الجذور الماء من التربة، وتأخذ الأوراق غاز ثنائي أوكسيد الكربون من الهواء، لتصنع غذاءها (سكر الجلوكوز) وتطلق لنا غاز الأوكسجين النقي لنتنفسه.',
       aiKeyPoints: [
-        '🌞 ضوء الشمس هو مصدر الطاقة الأساسي لعملية البناء الضوئي.',
-        '🍃 الكلوروفيل (اليخضور) هو الصبغة الخضراء التي تمتص الضوء داخل الورقة.',
-        '💧 يمتص النبات الماء والأملاح من التربة بواسطة الجذور ويوصلها للأوراق.',
-        '🫧 يأخذ النبات غاز ثنائي أوكسيد الكربون ويطلق غاز الأوكسجين النقي.',
+        '☀️ الطاقة المستخدمة: ضوء الشمس المباشر.',
+        '🍃 مكان العملية: البلاستيدات الخضراء (الكلوروفيل) داخل الأوراق.',
+        '💧 المواد الداخلة: الماء + غاز ثنائي أوكسيد الكربون + ضوء الشمس.',
+        '🌬️ النواتج: غذاء النبات (الجلوكوز) + غاز الأوكسجين المنعش.',
       ],
       aiGoldenTip:
-        'تذكّر معادلة المطبخ الأخضر: (شمس + ماء + ثنائي أوكسيد الكربون) ⬅️ يعطينا (غذاء + أوكسجين نتنفسه)!',
+        'تذكّر دائماً: النبات يأخذ غازاً ضاراً (ثنائي أوكسيد الكربون) ويعطينا غاز الحياة (الأوكسجين)!',
       aiQuestions: [
         {
-          question:
-            'ما هو الغاز المهم الذي يطلقه النبات في الهواء أثناء عملية البناء الضوئي؟',
-          options: [
-            'غاز النيتروجين',
-            'غاز ثنائي أوكسيد الكربون',
-            'غاز الأوكسجين',
-            'بخار الماء فقط',
-          ],
-          correctIndex: 2,
-          explanation:
-            'النبات يأخذ ثنائي أوكسيد الكربون ويطرح لنا غاز الأوكسجين النقي لنتنفسه.',
-          difficulty: 'سهل',
-        },
-        {
-          question:
-            'ما اسم المادة المسؤولة عن إعطاء أوراق النبات لونها الأخضر وامتصاص ضوء الشمس؟',
-          options: [
-            'الكلوروفيل (اليخضور)',
-            'الجلوكوز',
-            'اللحاء',
-            'الجذور الوتدية',
-          ],
+          question: 'ما هو الغاز الذي تطلقه النباتات أثناء عملية البناء الضوئي ونتنفسه نحن؟',
+          options: ['غاز الأوكسجين', 'ثنائي أوكسيد الكربون', 'غاز النيتروجين', 'غاز الهيليوم'],
           correctIndex: 0,
-          explanation:
-            'مادة الكلوروفيل (اليخضور) هي الصبغة الخضراء داخل البلاستيدات الخضراء.',
+          explanation: 'النبات يطلق الأوكسجين النقي كأحد نواتج البناء الضوئي.',
           difficulty: 'سهل',
         },
         {
-          question:
-            'أي جزء من أجزاء النبات يُعد المصنع الرئيسي لعملية البناء الضوئي؟',
-          options: [
-            'الساق الخشبي',
-            'الجذور تحت التربة',
-            'البذور الجافة',
-            'الأوراق الخضراء',
-          ],
-          correctIndex: 3,
-          explanation:
-            'الأوراق الخضراء هي المصنع الرئيسي لاحتوائها على الكلوروفيل والثغور.',
+          question: 'ما اسم الصبغة الخضراء التي تمتص ضوء الشمس داخل أوراق النبات؟',
+          options: ['الهيموغلوبين', 'الكلوروفيل (اليخضور)', 'الأنسولين', 'الميلانين'],
+          correctIndex: 1,
+          explanation: 'صبغة الكلوروفيل هي التي تمنح الأوراق لونها الأخضر وتمتص الطاقة الشمسية.',
           difficulty: 'متوسط',
         },
         {
-          question:
-            'سؤال الأبطال 🏆: ماذا يحدث لو وضعنا نبتة خضراء في غرفة مظلمة تماماً لعدة أيام؟',
+          question: 'أيّ عضو في النبات يمتص الماء والأملاح من التربة لعملية البناء الضوئي؟',
+          options: ['الزهور', 'البذور', 'الجذور', 'الثمار'],
+          correctIndex: 2,
+          explanation: 'تمتص الجذور الماء من التربة وتنقله عبر الساق إلى الأوراق.',
+          difficulty: 'سهل',
+        },
+        {
+          question: 'ما هو الغذاء الأساسي الذي يصنعه النبات لنفسه في عملية البناء الضوئي؟',
+          options: ['الملح المعدني', 'الزيت النباتي', 'الحليب', 'سكر الجلوكوز'],
+          correctIndex: 3,
+          explanation: 'ينتج النبات سكر الجلوكوز ليستخدمه كمصدر للطاقة والنمو.',
+          difficulty: 'متوسط',
+        },
+        {
+          question: 'ماذا يحدث لعملية البناء الضوئي إذا وُضع النبات في غرفة مظلمة تماماً لعدة أيام؟',
           options: [
-            'تزداد سرعة البناء الضوئي',
-            'تتوقف عملية البناء الضوئي لعدم وجود ضوء الشمس وتذبل الأوراق',
-            'تتحول الجذور إلى أوراق',
-            'تنتج كمية مضاعفة من الأوكسجين',
+            'تزداد سرعتها للضعف',
+            'تتوقف العملية ويذبل النبات تدريجياً',
+            'ينتج النبات كمية أكبر من الأوكسجين',
+            'تتحول الأوراق إلى لون أزرق',
           ],
           correctIndex: 1,
-          explanation:
-            'بدون ضوء الشمس لا تتوفر الطاقة اللازمة لإتمام تفاعل البناء الضوئي.',
+          explanation: 'ضوء الشمس شرط أساسي لحدوث البناء الضوئي وبدونه لا يصنع النبات غذاءه.',
           difficulty: 'تحدي الأبطال',
         },
-        {
-          question:
-            'ما هو الغذاء الذي يصنعه النبات لنفسه في نهاية عملية البناء الضوئي؟',
-          options: [
-            'ملح الطعام',
-            'الحديد الخام',
-            'سكر الجلوكوز',
-            'النشا الصناعي فقط',
-          ],
-          correctIndex: 2,
-          explanation:
-            'يصنع النبات سكر الجلوكوز كغذاء له ويطلق غاز الأوكسجين في الهواء.',
-          difficulty: 'متوسط',
-        },
       ],
-      createdAt: Date.now() - 3600000 * 5,
+      createdAt: Date.now() - 86400000 * 2,
     },
     {
       id: 'les_2',
@@ -265,252 +211,506 @@ const INITIAL_DATA = {
       stageId: 'stg_1',
       subjectId: 'sub_2',
       subjectName: 'الرياضيات 📐',
-      title: 'الكسور الاعتيادية ومقارنتها 🍕',
+      title: 'الأعداد العشرية وجمعها 🔢',
       fileType: 'text',
-      fileName: 'شرح_الكسور.txt',
+      fileName: 'الأعداد_العشرية.txt',
       rawText:
-        'الكسر الاعتيادي يتكون من بسط في الأعلى ومقام في الأسفل ويفصل بينهما خط الكسر. المقام يمثل العدد الكلي للأجزاء المتساوية، بينما البسط يمثل الجزء المأخوذ أو الملون. عند مقارنة كسرين لهما نفس المقام، فإن الكسر صاحب البسط الأكبر هو الأكبر.',
+        'العدد العشري يتكون من جزء صحيح وفاصلة عشرية وجزء عشري. عند جمع أو طرح الأعداد العشرية يجب ترتيب الفواصل العشرية تحت بعضها تماماً، ويمكن إضافة أصفار على يمين الجزء العشري لمساواة المراتب قبل الجمع.',
+      imagePreview: null,
+      imagePreviews: [],
       aiSummary:
-        'تخيّل أن لديك بيتزا لذيذة قسّمتها إلى 8 قطع متساوية! 🍕\n\nالرقم الكلي للقطع (8) نكتبه في الأسفل ونسميه (المقام)، وعدد القطع التي أكلتها (مثلاً 3) نكتبه في الأعلى ونسميه (البسط) فيصبح الكسر (3/8). وعندما تتساوى المقامات، فصاحب البسط الأكبر هو الفائز بالحصة الأكبر!',
+        'الأعداد العشرية سهلة جداً وممتعة! تخيل أن الفاصلة العشرية هي «العمود الفقري»؛ عند الجمع أو الطرح كل ما عليك فعله هو وضع الفواصل العشرية تحت بعضها بخط مستقيم، وإضافة أصفار لتوحيد المراتب ثم الجمع بشكل عادي جداً!',
       aiKeyPoints: [
-        '⬆️ البسط: يكتب فوق خط الكسر ويمثل عدد الأجزاء المختارة.',
-        '⬇️ المقام: يكتب تحت خط الكسر ويمثل العدد الكلي للأجزاء المتساوية.',
-        '⚖️ إذا تساوت المقامات: الكسر ذو البسط الأكبر هو الأكبر (مثلاً 5/7 أكبر من 2/7).',
-        '✨ الكسر الذي بسطه يساوي مقامه يساوي واحداً صحيحاً (مثلاً 4/4 = 1).',
+        '📍 القاعدة الذهبية: رتب الفواصل العشرية تحت بعضها عمودياً.',
+        '0️⃣ إضافة صفر على يمين العدد العشري لا تغير قيمته (مثل 2.5 = 2.50).',
+        '➕ نبدأ الجمع دائماً من أقصى اليمين باتجاه اليسار.',
+        '⬇️ عند الوصول للفاصلة العشرية نقوم بإنزالها في مكانها بالناتج.',
       ],
-      aiGoldenTip: 'البسط (في السماء فوق ☁️) والمقام (في المقام بالأسفل 🌱)!',
+      aiGoldenTip:
+        'في الامتحان، دائماً اجعل عدد الأرقام بعد الفاصلة متساوياً بإضافة أصفار حتى لا تخطئ أبداً!',
       aiQuestions: [
         {
-          question: 'في الكسر (3 / 8)، ماذا نسمي الرقم 8 الموجود في الأسفل؟',
-          options: ['البسط', 'المقام', 'الناتج العشري', 'العدد الصحيح'],
+          question: 'ما هو ناتج جمع العددين العشريين: 2.5 + 1.25 ؟',
+          options: ['3.30', '3.75', '3.50', '4.00'],
           correctIndex: 1,
-          explanation:
-            'الرقم الموجود أسفل خط الكسر يسمى المقام ويمثل العدد الكلي للأجزاء.',
+          explanation: 'نكتب 2.5 بصورة 2.50 ثم نجمع: 2.50 + 1.25 = 3.75.',
           difficulty: 'سهل',
         },
         {
-          question: 'أي الكسرين أكبر: (6 / 9) أم (2 / 9)؟',
-          options: [
-            '2 / 9 أكبر',
-            'الكسران متساويان',
-            'لا يمكن المقارنة',
-            '6 / 9 أكبر',
-          ],
-          correctIndex: 3,
-          explanation:
-            'بما أن المقام متساوٍ (9)، فإن الكسر صاحب البسط الأكبر (6) هو الأكبر.',
-          difficulty: 'سهل',
-        },
-        {
-          question: 'ماذا نسمي الرقم الذي يُكتب فوق خط الكسر؟',
-          options: ['البسط', 'المقام', 'المقسوم عليه', 'الجذر'],
-          correctIndex: 0,
-          explanation: 'الرقم المكتوب في الأعلى فوق خط الكسر يسمى البسط.',
-          difficulty: 'سهل',
-        },
-        {
-          question: 'كم يساوي الكسر (7 / 7) عندما يتساوى البسط والمقام؟',
-          options: ['صفر', '70', '1 صحيح', 'نصف'],
+          question: 'أيُّ عدد من الأعداد التالية يساوي بالضبط العدد 4.7 ؟',
+          options: ['4.07', '4.77', '4.70', '47.0'],
           correctIndex: 2,
-          explanation:
-            'إذا تساوى البسط مع المقام فإن قيمة الكسر تساوي واحداً صحيحاً (1).',
+          explanation: 'إضافة صفر على يمين الجزء العشري لا تغير قيمة العدد (4.7 = 4.70).',
+          difficulty: 'سهل',
+        },
+        {
+          question: 'ما هي الخطوة الأولى والأهم قبل جمع أو طرح الأعداد العشرية؟',
+          options: [
+            'حذف الفاصلة العشرية نهائياً',
+            'ترتيب الفواصل العشرية تحت بعضها تماماً',
+            'ضرب العددين في 100',
+            'جمع الأرقام من اليسار إلى اليمين',
+          ],
+          correctIndex: 1,
+          explanation: 'ترتيب الفواصل عمودياً يضمن جمع كل مرتبة مع المرتبة المماثلة لها.',
           difficulty: 'متوسط',
         },
         {
-          question:
-            'سؤال الأبطال 🏆: إذا أكل جعفر (4 / 4) من كعكة، فكم تبقى من الكعكة؟',
-          options: [
-            'نصف الكعكة',
-            'صفر (أكل الكعكة كاملة = 1 صحيح)',
-            'ربع الكعكة',
-            'ثلاثة أرباع',
-          ],
-          correctIndex: 1,
-          explanation:
-            'لأن 4/4 تساوي 1 صحيح، أي الكعكة بالكامل، فلم يتبقَّ شيء (صفر).',
+          question: 'اشترى مجتبى قلماً بسعر 1.50 ألف دينار ودفتراً بسعر 2.25 ألف دينار، كم دفع بالمجموع؟',
+          options: ['3.25 ألف', '3.50 ألف', '4.25 ألف', '3.75 ألف'],
+          correctIndex: 3,
+          explanation: '1.50 + 2.25 = 3.75 ألف دينار.',
+          difficulty: 'متوسط',
+        },
+        {
+          question: 'ما ناتج الطرح: 5.0 - 1.75 ؟',
+          options: ['3.25', '4.25', '3.75', '3.15'],
+          correctIndex: 0,
+          explanation: 'نكتب 5.00 - 1.75 فيكون الناتج الدقيق 3.25.',
           difficulty: 'تحدي الأبطال',
         },
       ],
-      createdAt: Date.now() - 3600000 * 2,
+      createdAt: Date.now() - 86400000,
     },
   ],
   students: [
     {
       id: 'std_1',
-      name: 'جعفر امين',
+      name: 'مجتبى كرار حساني',
       code: '1234',
       avatar: '👨‍🎓',
       profileColor: 'indigo',
+      unlockedAvatars: [],
+      voiceGender: 'male',
+      fontScale: DEFAULT_FONT_SCALE,
       schoolId: 'sch_1',
       stageId: 'stg_1',
       status: 'approved',
-      points: 120,
-      wins: 2,
-      quizzesCompleted: 3,
-      level: 4,
-      performanceHistory: [42, 48, 45, 54, 50, 62],
-      createdAt: Date.now() - 86400000 * 2,
+      points: 320,
+      wins: 4,
+      quizzesCompleted: 6,
+      level: 5,
+      performanceHistory: [42, 54, 48, 66, 74, 88],
+      createdAt: Date.now() - 86400000 * 4,
     },
     {
       id: 'std_2',
+      name: 'فاطمة الزهراء',
+      code: '1111',
+      avatar: '👩‍🎓',
+      profileColor: 'rose',
+      unlockedAvatars: [],
+      voiceGender: 'female',
+      fontScale: DEFAULT_FONT_SCALE,
+      schoolId: 'sch_1',
+      stageId: 'stg_1',
+      status: 'approved',
+      points: 280,
+      wins: 3,
+      quizzesCompleted: 5,
+      level: 4,
+      performanceHistory: [58, 52, 65, 58, 61, 68],
+      createdAt: Date.now() - 86400000 * 3,
+    },
+    {
+      id: 'std_3',
+      name: 'حسين كرار',
+      code: '2222',
+      avatar: '🧑‍💻',
+      profileColor: 'sky',
+      unlockedAvatars: [],
+      voiceGender: 'male',
+      fontScale: DEFAULT_FONT_SCALE,
+      schoolId: 'sch_1',
+      stageId: 'stg_1',
+      status: 'approved',
+      points: 210,
+      wins: 2,
+      quizzesCompleted: 4,
+      level: 3,
+      performanceHistory: [60, 56, 48, 52, 42, 34],
+      createdAt: Date.now() - 86400000 * 2,
+    },
+    {
+      id: 'std_4',
       name: 'علي حيدر',
-      code: '1234',
-      avatar: '🦁',
+      code: '3333',
+      avatar: '🦸‍♂️',
       profileColor: 'amber',
+      unlockedAvatars: [],
+      voiceGender: 'male',
+      fontScale: DEFAULT_FONT_SCALE,
       schoolId: 'sch_1',
       stageId: 'stg_1',
       status: 'pending',
       points: 0,
       wins: 0,
       quizzesCompleted: 0,
-      level: 3,
-      performanceHistory: [40, 45, 42, 48, 45, 50],
-      createdAt: Date.now() - 1800000,
-    },
-    {
-      id: 'std_3',
-      name: 'فاطمة الزهراء',
-      code: '1234',
-      avatar: '👩‍🎓',
-      profileColor: 'rose',
-      schoolId: 'sch_1',
-      stageId: 'stg_1',
-      status: 'approved',
-      points: 95,
-      wins: 1,
-      quizzesCompleted: 2,
-      level: 5,
-      performanceHistory: [52, 66, 62, 75, 80, 85],
-      createdAt: Date.now() - 86400000,
-    },
-    {
-      id: 'std_4',
-      name: 'حسين كرار',
-      code: '1234',
-      avatar: '🚀',
-      profileColor: 'sky',
-      schoolId: 'sch_1',
-      stageId: 'stg_1',
-      status: 'approved',
-      points: 88,
-      wins: 1,
-      quizzesCompleted: 2,
-      level: 4,
-      performanceHistory: [46, 75, 48, 78, 45, 74],
-      createdAt: Date.now() - 72000000,
-    },
-    {
-      id: 'std_5',
-      name: 'أحمد محمد',
-      code: '1234',
-      avatar: '🤖',
-      profileColor: 'emerald',
-      schoolId: 'sch_1',
-      stageId: 'stg_1',
-      status: 'approved',
-      points: 76,
-      wins: 0,
-      quizzesCompleted: 3,
-      level: 3,
-      performanceHistory: [64, 52, 68, 50, 65, 56],
-      createdAt: Date.now() - 64000000,
-    },
-    {
-      id: 'std_6',
-      name: 'زينب علي',
-      code: '1234',
-      avatar: '⭐',
-      profileColor: 'amber',
-      schoolId: 'sch_1',
-      stageId: 'stg_1',
-      status: 'approved',
-      points: 64,
-      wins: 0,
-      quizzesCompleted: 2,
-      level: 2,
-      performanceHistory: [68, 58, 52, 44, 38, 30],
-      createdAt: Date.now() - 50000000,
+      level: 1,
+      performanceHistory: [45, 48, 46, 50, 48, 52],
+      createdAt: Date.now() - 3600000 * 5,
     },
   ],
   rooms: [],
 };
 
-let memoryState = INITIAL_DATA;
+// ============================================================================
+// ذاكرة النظام المحلية + مزامنة Firebase السحابية بالوقت الفعلي
+// ============================================================================
+
+let memoryState = JSON.parse(JSON.stringify(INITIAL_DATA));
 let firestoreDb = null;
+let unsubscribeFirestore = null;
+let isCloudSyncActive = false;
+let cloudSyncError = null;
+let isInitialized = false;
 const subscribers = new Set();
+const localCanceledRoomIds = new Set();
+const localRecentRoomsMap = new Map();
 
-export async function loadInitialLocalCache() {
-  try {
-    const raw = await AsyncStorage.getItem(STORAGE_DB_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && Array.isArray(parsed.schools)) {
-        memoryState = parsed;
-        notifySubscribers();
-      }
-    } else {
-      await AsyncStorage.setItem(STORAGE_DB_KEY, JSON.stringify(INITIAL_DATA));
+export function normalizeStudentName(str = '') {
+  return String(str)
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي');
+}
+
+export function normalizeStudentCode(str = '') {
+  return String(str ?? '')
+    .trim()
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
+}
+
+function hydrateState(raw) {
+  const parsed = raw ? JSON.parse(JSON.stringify(raw)) : JSON.parse(JSON.stringify(INITIAL_DATA));
+
+  // تثبيت بيانات الإدارة المعتمدة
+  parsed.adminCredentials = INITIAL_DATA.adminCredentials;
+
+  if (!Array.isArray(parsed.schools)) parsed.schools = INITIAL_DATA.schools;
+  if (!Array.isArray(parsed.stages)) parsed.stages = INITIAL_DATA.stages;
+  if (!Array.isArray(parsed.subjects)) parsed.subjects = INITIAL_DATA.subjects;
+  if (!Array.isArray(parsed.lessons)) parsed.lessons = INITIAL_DATA.lessons;
+  if (!Array.isArray(parsed.students)) parsed.students = INITIAL_DATA.students;
+  if (!Array.isArray(parsed.rooms)) parsed.rooms = [];
+  if (!Array.isArray(parsed.deletedStudentIds)) parsed.deletedStudentIds = [];
+
+  const deletedStdIds = parsed.deletedStudentIds;
+
+  // تطبيع الطلاب + عدم إعادة الطلاب المحذوفين
+  parsed.students = parsed.students
+    .filter((s) => !deletedStdIds.includes(s.id))
+    .map((s) => {
+      const initStd = INITIAL_DATA.students.find((is) => is.id === s.id);
+      return {
+        ...s,
+        avatar: s.avatar || initStd?.avatar || '👨‍🎓',
+        profileColor: s.profileColor || initStd?.profileColor || 'indigo',
+        unlockedAvatars: Array.isArray(s.unlockedAvatars) ? s.unlockedAvatars : [],
+        voiceGender: s.voiceGender === 'female' ? 'female' : 'male',
+        fontScale:
+          typeof s.fontScale === 'number' && s.fontScale !== 100
+            ? clampFontScale(s.fontScale)
+            : DEFAULT_FONT_SCALE,
+        performanceHistory:
+          Array.isArray(s.performanceHistory) && s.performanceHistory.length >= 6
+            ? s.performanceHistory
+            : initStd?.performanceHistory || [45, 50, 48, 52, 50, 55],
+      };
+    });
+
+  INITIAL_DATA.students.forEach((initStd) => {
+    if (
+      !deletedStdIds.includes(initStd.id) &&
+      !parsed.students.some((s) => s.id === initStd.id)
+    ) {
+      parsed.students.push(initStd);
     }
-  } catch (e) {
-    // fallback to memoryState
-  }
-}
+  });
 
-export function initFirebaseIfConfigured() {
-  try {
-    const config = DEFAULT_FIREBASE_CONFIG;
-    if (!config || !config.apiKey || !config.projectId) return false;
+  // تطبيع المواد
+  INITIAL_DATA.subjects.forEach((initSub) => {
+    if (!parsed.subjects.some((s) => s.id === initSub.id)) {
+      parsed.subjects.push(initSub);
+    }
+  });
 
-    const app = getApps().length === 0 ? initializeApp(config) : getApps()[0];
-    firestoreDb = getFirestore(app);
+  // تطبيع الدروس (مع دعم imagePreviews[] المتعددة)
+  parsed.lessons = parsed.lessons.map((l) => {
+    const imgs =
+      Array.isArray(l.imagePreviews) && l.imagePreviews.length > 0
+        ? l.imagePreviews.filter(Boolean)
+        : l.imagePreview
+        ? [l.imagePreview]
+        : [];
+    return {
+      ...l,
+      imagePreview: imgs[0] || null,
+      imagePreviews: imgs,
+    };
+  });
+  INITIAL_DATA.lessons.forEach((initLes) => {
+    if (!parsed.lessons.some((l) => l.id === initLes.id)) {
+      parsed.lessons.push(initLes);
+    }
+  });
 
-    const stateDocRef = doc(firestoreDb, 'smart_student_app', 'global_state');
-    onSnapshot(
-      stateDocRef,
-      (snap) => {
-        if (snap.exists()) {
-          const cloudData = snap.data();
-          if (cloudData && cloudData.schools) {
-            memoryState = cloudData;
-            AsyncStorage.setItem(
-              STORAGE_DB_KEY,
-              JSON.stringify(cloudData)
-            ).catch(() => {});
-            notifySubscribers();
-          }
-        } else {
-          const cleanInitial = JSON.parse(JSON.stringify(getDatabaseState()));
-          setDoc(stateDocRef, cleanInitial).catch(() => {});
-        }
-      },
-      (err) => {
-        console.warn('Firestore snapshot listener warning:', err);
-      }
-    );
+  // تنظيف الغرف القديمة جداً (> ساعتين) أو الملغاة محلياً
+  const now = Date.now();
+  parsed.rooms = parsed.rooms.filter((r) => {
+    if (localCanceledRoomIds.has(r.id)) return false;
+    const age = now - (r.createdAt || 0);
+    return age <= 7200000;
+  });
 
-    return true;
-  } catch (err) {
-    console.warn('Firebase init error:', err);
-    return false;
-  }
-}
-
-export function isFirebaseConnected() {
-  return Boolean(firestoreDb);
+  return parsed;
 }
 
 export function getDatabaseState() {
   return memoryState;
 }
 
+export function getSyncStatus() {
+  return {
+    isCloudSyncActive,
+    cloudSyncError,
+  };
+}
+
+export async function getFirebaseConfig() {
+  try {
+    const raw = await AsyncStorage.getItem(STORAGE_FB_CONFIG);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.apiKey && parsed.projectId) return parsed;
+    }
+  } catch {
+    // ignore
+  }
+  return DEFAULT_FIREBASE_CONFIG;
+}
+
+export async function saveFirebaseConfig(configObj) {
+  if (!configObj) {
+    await AsyncStorage.removeItem(STORAGE_FB_CONFIG);
+  } else {
+    await AsyncStorage.setItem(STORAGE_FB_CONFIG, JSON.stringify(configObj));
+  }
+  await initCloudSync();
+  notifySubscribers();
+}
+
+export async function initDatabase() {
+  if (isInitialized) return memoryState;
+  isInitialized = true;
+
+  try {
+    const raw = await AsyncStorage.getItem(STORAGE_DB_KEY);
+    if (raw) {
+      memoryState = hydrateState(JSON.parse(raw));
+    } else {
+      memoryState = hydrateState(INITIAL_DATA);
+      await AsyncStorage.setItem(STORAGE_DB_KEY, JSON.stringify(memoryState));
+    }
+  } catch {
+    memoryState = hydrateState(INITIAL_DATA);
+  }
+
+  notifySubscribers();
+  await initCloudSync();
+  return memoryState;
+}
+
+async function initCloudSync() {
+  if (unsubscribeFirestore) {
+    try {
+      unsubscribeFirestore();
+    } catch {
+      // ignore
+    }
+    unsubscribeFirestore = null;
+  }
+
+  const config = await getFirebaseConfig();
+  if (!config || !config.apiKey || !config.projectId) {
+    isCloudSyncActive = false;
+    firestoreDb = null;
+    notifySubscribers();
+    return;
+  }
+
+  try {
+    const existingApps = getApps();
+    const app = existingApps.length ? existingApps[0] : initializeApp(config);
+    firestoreDb = getFirestore(app);
+    const stateDocRef = doc(firestoreDb, 'smart_student_app', 'global_state');
+
+    unsubscribeFirestore = onSnapshot(
+      stateDocRef,
+      (snapshot) => {
+        isCloudSyncActive = true;
+        cloudSyncError = null;
+        if (snapshot.exists()) {
+          const cloudData = snapshot.data();
+          if (cloudData && cloudData.schools) {
+            const currentLocal = memoryState;
+            const localDeletedIds = Array.isArray(currentLocal?.deletedStudentIds)
+              ? currentLocal.deletedStudentIds
+              : [];
+            const cloudDeletedIds = Array.isArray(cloudData.deletedStudentIds)
+              ? cloudData.deletedStudentIds
+              : [];
+            const mergedDeletedIds = Array.from(
+              new Set([...localDeletedIds, ...cloudDeletedIds])
+            );
+
+            // دمج ذكي للغرف المحلية الحديثة والملغاة
+            const nowTs = Date.now();
+            const cloudRooms = Array.isArray(cloudData.rooms) ? cloudData.rooms : [];
+            const filteredCloudRooms = cloudRooms.filter(
+              (r) => !localCanceledRoomIds.has(r.id)
+            );
+            const mergedRooms = [...filteredCloudRooms];
+            localRecentRoomsMap.forEach((localRoom, rid) => {
+              if (
+                localCanceledRoomIds.has(rid) ||
+                nowTs - (localRoom.createdAt || 0) > 15000
+              ) {
+                localRecentRoomsMap.delete(rid);
+                return;
+              }
+              if (!mergedRooms.some((r) => r.id === rid)) {
+                mergedRooms.unshift(localRoom);
+              } else {
+                localRecentRoomsMap.delete(rid);
+              }
+            });
+
+            // الحفاظ على الطلاب المسجلين محلياً في آخر 15 ثانية قبل اكتمال مزامنتهم للسحابة
+            const cloudStudents = Array.isArray(cloudData.students)
+              ? cloudData.students
+              : [];
+            const mergedStudents = [...cloudStudents].filter(
+              (s) => !mergedDeletedIds.includes(s.id)
+            );
+            (currentLocal?.students || []).forEach((localStd) => {
+              if (mergedDeletedIds.includes(localStd.id)) return;
+              const isRecentLocal =
+                nowTs - (localStd.lastLoginAt || localStd.createdAt || 0) < 15000;
+              const existsInCloud = mergedStudents.some(
+                (cs) =>
+                  cs.id === localStd.id ||
+                  normalizeStudentName(cs.name) ===
+                    normalizeStudentName(localStd.name)
+              );
+              if (isRecentLocal && !existsInCloud) {
+                mergedStudents.push(localStd);
+              }
+            });
+
+            const nextMerged = hydrateState({
+              ...cloudData,
+              geminiApiKey:
+                cloudData.geminiApiKey || currentLocal?.geminiApiKey || '',
+              deletedStudentIds: mergedDeletedIds,
+              students: mergedStudents,
+              rooms: mergedRooms,
+            });
+
+            memoryState = nextMerged;
+            AsyncStorage.setItem(STORAGE_DB_KEY, JSON.stringify(memoryState)).catch(
+              () => {}
+            );
+            notifySubscribers();
+          }
+        } else {
+          // أول تهيئة للسحابة
+          setDoc(stateDocRef, memoryState).catch((e) =>
+            console.warn('Initial Firestore seed error:', e)
+          );
+        }
+      },
+      (err) => {
+        console.warn('Firestore snapshot error:', err);
+        isCloudSyncActive = false;
+        cloudSyncError = err?.message || 'تعذر الاتصال السحابي';
+        notifySubscribers();
+      }
+    );
+  } catch (err) {
+    console.warn('Firebase init error:', err);
+    isCloudSyncActive = false;
+    cloudSyncError = err?.message || 'خطأ في إعدادات Firebase';
+    notifySubscribers();
+  }
+}
+
+function compactStateForFirestore(stateObj) {
+  const cleanState = JSON.parse(JSON.stringify(stateObj));
+  if (
+    JSON.stringify(cleanState).length > 900000 &&
+    Array.isArray(cleanState.lessons)
+  ) {
+    for (let i = 0; i < cleanState.lessons.length; i++) {
+      if (JSON.stringify(cleanState).length <= 880000) break;
+      if (
+        cleanState.lessons[i].pdfPreview &&
+        cleanState.lessons[i].pdfPreview.length > 250000
+      ) {
+        cleanState.lessons[i].pdfPreview = null;
+      }
+      if (
+        JSON.stringify(cleanState).length > 880000 &&
+        cleanState.lessons[i].audioPreview &&
+        cleanState.lessons[i].audioPreview.length > 250000
+      ) {
+        cleanState.lessons[i].audioPreview = null;
+      }
+      if (
+        JSON.stringify(cleanState).length > 880000 &&
+        cleanState.lessons[i].imagePreview &&
+        cleanState.lessons[i].imagePreview.length > 250000
+      ) {
+        cleanState.lessons[i].imagePreview = null;
+      }
+    }
+    if (JSON.stringify(cleanState).length > 900000) {
+      for (let i = cleanState.lessons.length - 1; i >= 0; i--) {
+        if (JSON.stringify(cleanState).length <= 880000) break;
+        cleanState.lessons[i].pdfPreview = null;
+        cleanState.lessons[i].audioPreview = null;
+        if (JSON.stringify(cleanState).length > 880000) {
+          cleanState.lessons[i].imagePreview = null;
+          cleanState.lessons[i].imagePreviews = [];
+        }
+      }
+    }
+  }
+  return cleanState;
+}
+
 function saveDatabaseState(newState) {
-  memoryState = newState;
-  AsyncStorage.setItem(STORAGE_DB_KEY, JSON.stringify(newState)).catch(
-    () => {}
-  );
+  memoryState = hydrateState(newState);
+
+  AsyncStorage.setItem(STORAGE_DB_KEY, JSON.stringify(memoryState)).catch(() => {
+    try {
+      const compactLocal = compactStateForFirestore(memoryState);
+      AsyncStorage.setItem(STORAGE_DB_KEY, JSON.stringify(compactLocal)).catch(
+        () => {}
+      );
+    } catch {
+      // ignore
+    }
+  });
+
   if (firestoreDb) {
     const stateDocRef = doc(firestoreDb, 'smart_student_app', 'global_state');
-    const cleanState = JSON.parse(JSON.stringify(newState));
+    const cleanState = compactStateForFirestore(memoryState);
     setDoc(stateDocRef, cleanState).catch((e) =>
       console.warn('Firestore sync error:', e)
     );
@@ -519,19 +719,41 @@ function saveDatabaseState(newState) {
 }
 
 function notifySubscribers() {
-  const state = getDatabaseState();
-  subscribers.forEach((cb) => cb(state));
+  const snapshot = memoryState;
+  subscribers.forEach((cb) => {
+    try {
+      cb(snapshot);
+    } catch {
+      // ignore
+    }
+  });
 }
 
 export function subscribeToDatabase(callback) {
   subscribers.add(callback);
-  callback(getDatabaseState());
+  callback(memoryState);
   return () => subscribers.delete(callback);
 }
 
+export function saveSharedGeminiApiKey(apiKey) {
+  const clean = (apiKey || '').trim();
+  const state = getDatabaseState();
+  if ((state.geminiApiKey || '') === clean) return;
+  saveDatabaseState({
+    ...state,
+    geminiApiKey: clean,
+  });
+}
+
 export function resetDemoDatabase() {
+  localCanceledRoomIds.clear();
+  localRecentRoomsMap.clear();
   saveDatabaseState(INITIAL_DATA);
 }
+
+// ============================================================================
+// إدارة المدارس والمراحل والمواد والطلاب (Admin Actions)
+// ============================================================================
 
 export function addSchool({ name, city }) {
   const state = getDatabaseState();
@@ -592,15 +814,14 @@ export function addSubject({
 }) {
   const state = getDatabaseState();
   const colors = ['emerald', 'indigo', 'amber', 'rose', 'sky'];
-  const pickedColor = colors[state.subjects.length % colors.length];
   const newSubject = {
     id: 'sub_' + Date.now(),
     schoolId,
     stageId,
     name: name.trim(),
     icon,
-    color: pickedColor,
-    profileColor: pickedColor,
+    color: colors[state.subjects.length % colors.length],
+    profileColor: colors[state.subjects.length % colors.length],
     teacherName: (teacherName || 'أستاذ المادة').trim(),
     teacherUsername: teacherUsername.trim(),
     teacherPassword: teacherPassword.trim(),
@@ -630,6 +851,34 @@ export function updateStudentJoinStatus(studentId, newStatus) {
     students: updatedStudents,
   });
 }
+
+export function deleteStudent(studentId) {
+  const state = getDatabaseState();
+  const target = (state.students || []).find((std) => std.id === studentId);
+  const targetNormName = target ? normalizeStudentName(target.name) : null;
+  const deletedIds = Array.isArray(state.deletedStudentIds)
+    ? state.deletedStudentIds
+    : [];
+  const removedIds = (state.students || [])
+    .filter(
+      (std) =>
+        std.id === studentId ||
+        (targetNormName && normalizeStudentName(std.name) === targetNormName)
+    )
+    .map((std) => std.id);
+
+  saveDatabaseState({
+    ...state,
+    students: (state.students || []).filter(
+      (std) => !removedIds.includes(std.id)
+    ),
+    deletedStudentIds: Array.from(new Set([...deletedIds, ...removedIds])),
+  });
+}
+
+// ============================================================================
+// تسجيل الدخول والمصادقة (Admin / Teacher / Student)
+// ============================================================================
 
 export function loginAdmin(username, password) {
   const state = getDatabaseState();
@@ -670,46 +919,96 @@ export function loginTeacherBySubject(username, password) {
 
 export function loginOrRegisterStudent(name, code) {
   const state = getDatabaseState();
-  const cleanName = name.trim();
-  const cleanCode = code.trim();
+  const cleanName = String(name || '').trim().replace(/\s+/g, ' ');
+  const cleanCode = normalizeStudentCode(code);
+  const normName = normalizeStudentName(cleanName);
 
-  let existing = state.students.find(
-    (s) => s.name.trim() === cleanName && s.code === cleanCode
+  const matchingByName = (state.students || []).filter(
+    (s) => normalizeStudentName(s.name) === normName
   );
 
-  const sameNameDifferentCode = state.students.find(
-    (s) => s.name.trim() === cleanName && s.code !== cleanCode
-  );
-  if (sameNameDifferentCode) {
-    return {
-      error: 'هذا الاسم مسجل مسبقاً برمز سري مختلف! تأكد من الرمز السري.',
-    };
-  }
+  if (matchingByName.length > 0) {
+    const statusRank = { approved: 3, pending: 2, none: 1, rejected: 0 };
+    const sortedMatches = [...matchingByName].sort((a, b) => {
+      const rankDiff =
+        (statusRank[b.status] ?? 0) - (statusRank[a.status] ?? 0);
+      if (rankDiff !== 0) return rankDiff;
+      const codeMatchA = normalizeStudentCode(a.code) === cleanCode ? 1 : 0;
+      const codeMatchB = normalizeStudentCode(b.code) === cleanCode ? 1 : 0;
+      if (codeMatchB !== codeMatchA) return codeMatchB - codeMatchA;
+      return (b.points || 0) - (a.points || 0);
+    });
 
-  if (!existing) {
-    existing = {
-      id: 'std_' + Date.now(),
-      name: cleanName,
+    const primary = sortedMatches[0];
+    const maxPoints = Math.max(
+      ...matchingByName.map((s) => Number(s.points) || 0)
+    );
+    const maxWins = Math.max(...matchingByName.map((s) => Number(s.wins) || 0));
+    const maxQuizzes = Math.max(
+      ...matchingByName.map((s) => Number(s.quizzesCompleted) || 0)
+    );
+    const mergedUnlocked = Array.from(
+      new Set(
+        matchingByName.flatMap((s) =>
+          Array.isArray(s.unlockedAvatars) ? s.unlockedAvatars : []
+        )
+      )
+    );
+
+    const updatedStudent = {
+      ...primary,
+      name: primary.name || cleanName,
       code: cleanCode,
-      avatar: '👨‍🎓',
-      profileColor: 'indigo',
-      schoolId: null,
-      stageId: null,
-      status: 'none',
-      points: 0,
-      wins: 0,
-      quizzesCompleted: 0,
-      level: 3,
-      performanceHistory: [42, 48, 45, 52, 48, 56],
-      createdAt: Date.now(),
+      points: maxPoints,
+      wins: maxWins,
+      quizzesCompleted: maxQuizzes,
+      unlockedAvatars: mergedUnlocked,
+      lastLoginAt: Date.now(),
     };
+
+    const duplicateIds = matchingByName
+      .filter((s) => s.id !== primary.id)
+      .map((s) => s.id);
+
+    const updatedStudentsList = (state.students || [])
+      .filter((s) => !duplicateIds.includes(s.id))
+      .map((s) => (s.id === primary.id ? updatedStudent : s));
+
     saveDatabaseState({
       ...state,
-      students: [...state.students, existing],
+      students: updatedStudentsList,
     });
+
+    return { student: updatedStudent };
   }
 
-  return { student: existing };
+  const newStudent = {
+    id: 'std_' + Date.now(),
+    name: cleanName,
+    code: cleanCode,
+    avatar: '👨‍🎓',
+    profileColor: 'indigo',
+    unlockedAvatars: [],
+    voiceGender: 'male',
+    fontScale: DEFAULT_FONT_SCALE,
+    schoolId: null,
+    stageId: null,
+    status: 'none',
+    points: 0,
+    wins: 0,
+    quizzesCompleted: 0,
+    level: 1,
+    performanceHistory: [45, 50, 48, 52, 50, 55],
+    createdAt: Date.now(),
+    lastLoginAt: Date.now(),
+  };
+
+  saveDatabaseState({
+    ...state,
+    students: [...(state.students || []), newStudent],
+  });
+
+  return { student: newStudent };
 }
 
 export function requestStudentJoinSchoolStage(studentId, schoolId, stageId) {
@@ -727,18 +1026,20 @@ export function requestStudentJoinSchoolStage(studentId, schoolId, stageId) {
 
 export function updateStudentProfile(
   studentId,
-  { name, code, avatar, profileColor }
+  { name, code, avatar, profileColor, voiceGender, fontScale }
 ) {
   const state = getDatabaseState();
   const cleanName = name ? name.trim() : '';
-  const cleanCode = code ? code.trim() : '';
+  const cleanCode = code ? normalizeStudentCode(code) : '';
 
   if (!cleanName || !cleanCode) {
     return { error: 'يرجى إدخال الاسم وكلمة السر!' };
   }
 
   const duplicate = state.students.find(
-    (s) => s.id !== studentId && s.name.trim() === cleanName
+    (s) =>
+      s.id !== studentId &&
+      normalizeStudentName(s.name) === normalizeStudentName(cleanName)
   );
   if (duplicate) {
     return { error: 'هذا الاسم مستخدم لطالب آخر بالفعل!' };
@@ -752,6 +1053,11 @@ export function updateStudentProfile(
           code: cleanCode,
           avatar: avatar || s.avatar || '👨‍🎓',
           profileColor: profileColor || s.profileColor || 'indigo',
+          voiceGender: voiceGender || s.voiceGender || 'male',
+          fontScale:
+            typeof fontScale === 'number'
+              ? clampFontScale(fontScale)
+              : s.fontScale || DEFAULT_FONT_SCALE,
         }
       : s
   );
@@ -760,6 +1066,73 @@ export function updateStudentProfile(
     students: updated,
   });
   return { success: true };
+}
+
+export function updateStudentVoiceGender(studentId, voiceGender) {
+  const state = getDatabaseState();
+  const cleanGender = voiceGender === 'female' ? 'female' : 'male';
+  const updated = (state.students || []).map((s) =>
+    s.id === studentId ? { ...s, voiceGender: cleanGender } : s
+  );
+  saveDatabaseState({
+    ...state,
+    students: updated,
+  });
+}
+
+export function purchaseRareAvatar(studentId, avatarValue, cost) {
+  const state = getDatabaseState();
+  const target = state.students.find((s) => s.id === studentId);
+  if (!target) {
+    return { error: 'لم يتم العثور على حساب الطالب!' };
+  }
+
+  const unlocked = Array.isArray(target.unlockedAvatars)
+    ? target.unlockedAvatars
+    : [];
+
+  if (unlocked.includes(avatarValue)) {
+    const updated = state.students.map((s) =>
+      s.id === studentId ? { ...s, avatar: avatarValue } : s
+    );
+    saveDatabaseState({ ...state, students: updated });
+    return {
+      success: true,
+      alreadyOwned: true,
+      remainingPoints: target.points || 0,
+    };
+  }
+
+  const currentPoints = Number(target.points) || 0;
+  const numericCost = Number(cost) || 0;
+
+  if (currentPoints < numericCost) {
+    return {
+      error: `🔒 هذا الشكل مقفول! تحتاج إلى ${numericCost} نقطة لفتحه (رصيدك الحالي: ${currentPoints} نقطة).`,
+    };
+  }
+
+  const remainingPoints = currentPoints - numericCost;
+  const newUnlocked = [...unlocked, avatarValue];
+
+  const updated = state.students.map((s) =>
+    s.id === studentId
+      ? {
+          ...s,
+          points: remainingPoints,
+          unlockedAvatars: newUnlocked,
+          avatar: avatarValue,
+        }
+      : s
+  );
+
+  saveDatabaseState({ ...state, students: updated });
+
+  return {
+    success: true,
+    alreadyOwned: false,
+    remainingPoints,
+  };
 }
 
 export function updateTeacherProfile(
@@ -781,18 +1154,18 @@ export function updateTeacherProfile(
           teacherName: cleanName,
           teacherPassword: cleanPass,
           icon: icon || sub.icon || '👨‍🏫',
-          profileColor:
-            profileColor || sub.profileColor || sub.color || 'emerald',
+          profileColor: profileColor || sub.profileColor || sub.color || 'emerald',
         }
       : sub
   );
 
-  saveDatabaseState({
-    ...state,
-    subjects: updatedSubjects,
-  });
+  saveDatabaseState({ ...state, subjects: updatedSubjects });
   return { success: true };
 }
+
+// ============================================================================
+// إدارة الدروس (إنشاء، تعديل، حذف، تعديل الأسئلة)
+// ============================================================================
 
 export function addSmartLesson({
   schoolId,
@@ -804,9 +1177,19 @@ export function addSmartLesson({
   fileName,
   rawText,
   imagePreview,
+  imagePreviews,
+  pdfPreview,
+  audioPreview,
+  audioName,
   aiData,
 }) {
   const state = getDatabaseState();
+  const normalizedImages =
+    Array.isArray(imagePreviews) && imagePreviews.length > 0
+      ? imagePreviews.filter(Boolean)
+      : imagePreview
+      ? [imagePreview]
+      : [];
   const newLesson = {
     id: 'les_' + Date.now(),
     schoolId,
@@ -817,7 +1200,11 @@ export function addSmartLesson({
     fileType: fileType || 'text',
     fileName: fileName || '',
     rawText: rawText || '',
-    imagePreview: imagePreview || null,
+    imagePreview: normalizedImages[0] || null,
+    imagePreviews: normalizedImages,
+    pdfPreview: pdfPreview || null,
+    audioPreview: audioPreview || null,
+    audioName: audioName || '',
     aiSummary: aiData.summary,
     aiKeyPoints: aiData.keyPoints || [],
     aiGoldenTip: aiData.goldenTip || '',
@@ -840,6 +1227,80 @@ export function deleteLesson(lessonId) {
     lessons: state.lessons.filter((l) => l.id !== lessonId),
   });
 }
+
+export function updateLessonQuestions(lessonId, updatedQuestions) {
+  const state = getDatabaseState();
+  const updatedLessons = (state.lessons || []).map((l) =>
+    l.id === lessonId
+      ? {
+          ...l,
+          aiQuestions: Array.isArray(updatedQuestions) ? updatedQuestions : [],
+        }
+      : l
+  );
+  saveDatabaseState({ ...state, lessons: updatedLessons });
+  return { success: true };
+}
+
+export function updateLessonDetails(
+  lessonId,
+  {
+    title,
+    fileType,
+    fileName,
+    rawText,
+    imagePreview,
+    imagePreviews,
+    pdfPreview,
+    audioPreview,
+    audioName,
+    aiSummary,
+  }
+) {
+  const state = getDatabaseState();
+  const cleanTitle = title ? title.trim() : '';
+  if (!cleanTitle) {
+    return { error: 'يرجى إدخال عنوان الدرس!' };
+  }
+
+  const updatedLessons = (state.lessons || []).map((l) => {
+    if (l.id !== lessonId) return l;
+    const nextImages =
+      imagePreviews !== undefined
+        ? Array.isArray(imagePreviews)
+          ? imagePreviews.filter(Boolean)
+          : []
+        : imagePreview !== undefined
+        ? imagePreview
+          ? [imagePreview]
+          : []
+        : Array.isArray(l.imagePreviews)
+        ? l.imagePreviews
+        : l.imagePreview
+        ? [l.imagePreview]
+        : [];
+    return {
+      ...l,
+      title: cleanTitle,
+      fileType: fileType !== undefined ? fileType : l.fileType,
+      fileName: fileName !== undefined ? fileName : l.fileName,
+      rawText: rawText !== undefined ? rawText : l.rawText,
+      imagePreview: nextImages[0] || null,
+      imagePreviews: nextImages,
+      pdfPreview: pdfPreview !== undefined ? pdfPreview : l.pdfPreview,
+      audioPreview: audioPreview !== undefined ? audioPreview : l.audioPreview,
+      audioName: audioName !== undefined ? audioName : l.audioName,
+      aiSummary: aiSummary !== undefined ? aiSummary : l.aiSummary,
+    };
+  });
+
+  saveDatabaseState({ ...state, lessons: updatedLessons });
+  return { success: true };
+}
+
+// ============================================================================
+// النقاط ومؤشر الأداء وغرف التحدي الحية (Multiplayer Challenges)
+// ============================================================================
 
 function appendPerformanceStep(prevHistory, perfDelta) {
   const base =
@@ -925,10 +1386,7 @@ export function addPointsToStudent(
       performanceHistory: updatedHistory,
     };
   });
-  saveDatabaseState({
-    ...state,
-    students: updated,
-  });
+  saveDatabaseState({ ...state, students: updated });
 }
 
 export function createChallengeRoom({
@@ -953,6 +1411,7 @@ export function createChallengeRoom({
     hostId: hostStudent.id,
     hostName: hostStudent.name,
     status: 'waiting',
+    inviteStartedAt: null,
     currentQuestionIndex: 0,
     questionStartedAt: null,
     questions: lesson.aiQuestions || [],
@@ -960,10 +1419,12 @@ export function createChallengeRoom({
       {
         id: hostStudent.id,
         name: hostStudent.name,
+        avatar: hostStudent.avatar || '👨‍🎓',
         score: 0,
         correctCount: 0,
         lastAnsweredQuestion: -1,
         isBot: false,
+        hasAccepted: true,
       },
     ],
     winnerId: null,
@@ -971,11 +1432,48 @@ export function createChallengeRoom({
     createdAt: Date.now(),
   };
 
+  localRecentRoomsMap.set(newRoom.id, newRoom);
   saveDatabaseState({
     ...state,
     rooms: [newRoom, ...state.rooms],
   });
   return newRoom;
+}
+
+export function joinChallengeRoom({ roomCode, student }) {
+  const state = getDatabaseState();
+  const room = state.rooms.find(
+    (r) => r.roomCode === roomCode.trim() && r.status !== 'finished'
+  );
+  if (!room) {
+    return { error: 'لم يتم العثور على غرفة تحدي بهذا الكود أو أن المسابقة انتهت!' };
+  }
+
+  const alreadyIn = room.players.some((p) => p.id === student.id);
+  const updatedPlayers = alreadyIn
+    ? room.players.map((p) =>
+        p.id === student.id ? { ...p, hasAccepted: true } : p
+      )
+    : [
+        ...room.players,
+        {
+          id: student.id,
+          name: student.name,
+          avatar: student.avatar || '👨‍🎓',
+          score: 0,
+          correctCount: 0,
+          lastAnsweredQuestion: -1,
+          isBot: false,
+          hasAccepted: true,
+        },
+      ];
+
+  const updatedRooms = state.rooms.map((r) =>
+    r.id === room.id ? { ...r, players: updatedPlayers } : r
+  );
+
+  saveDatabaseState({ ...state, rooms: updatedRooms });
+  return { room: { ...room, players: updatedPlayers } };
 }
 
 export function inviteStudentToChallengeRoom(roomId, friendStudent) {
@@ -988,6 +1486,7 @@ export function inviteStudentToChallengeRoom(roomId, friendStudent) {
     }
     return {
       ...r,
+      inviteStartedAt: r.inviteStartedAt || Date.now(),
       players: [
         ...r.players,
         {
@@ -999,10 +1498,66 @@ export function inviteStudentToChallengeRoom(roomId, friendStudent) {
           lastAnsweredQuestion: -1,
           isBot: false,
           isInvitedFriend: true,
+          hasAccepted: false,
         },
       ],
     };
   });
+  saveDatabaseState({ ...state, rooms: updatedRooms });
+}
+
+export function acceptChallengeInvitation(roomId, studentId) {
+  if (!roomId || !studentId) return;
+  const state = getDatabaseState();
+  const updatedRooms = state.rooms.map((r) => {
+    if (r.id !== roomId || r.status !== 'waiting') return r;
+    const updatedPlayers = r.players.map((p) =>
+      p.id === studentId ? { ...p, hasAccepted: true } : p
+    );
+    const allInvitedAccepted =
+      updatedPlayers.length >= 2 &&
+      updatedPlayers.every((p) => p.hasAccepted !== false);
+    if (allInvitedAccepted) {
+      return {
+        ...r,
+        status: 'playing',
+        currentQuestionIndex: 0,
+        questionStartedAt: Date.now(),
+        players: updatedPlayers,
+      };
+    }
+    return { ...r, players: updatedPlayers };
+  });
+  saveDatabaseState({ ...state, rooms: updatedRooms });
+}
+
+export function cancelChallengeRoom(roomId) {
+  if (!roomId) return;
+  localCanceledRoomIds.add(roomId);
+  localRecentRoomsMap.delete(roomId);
+  const state = getDatabaseState();
+  saveDatabaseState({
+    ...state,
+    rooms: state.rooms.filter((r) => r.id !== roomId),
+  });
+}
+
+export function declineChallengeInvitation(roomId, studentId) {
+  if (!roomId || !studentId) return;
+  const state = getDatabaseState();
+  const updatedRooms = (state.rooms || [])
+    .map((r) => {
+      if (r.id !== roomId) return r;
+      const remainingPlayers = (r.players || []).filter(
+        (p) => p.id !== studentId
+      );
+      return { ...r, players: remainingPlayers };
+    })
+    .filter((r) => {
+      if (r.id !== roomId) return true;
+      return r.players.length >= 2;
+    });
+
   saveDatabaseState({ ...state, rooms: updatedRooms });
 }
 
@@ -1022,16 +1577,14 @@ export function addBotToChallengeRoom(roomId) {
       players: [
         ...r.players,
         {
-          id:
-            'bot_' +
-            Date.now() +
-            '_' +
-            Math.random().toString(36).slice(2, 5),
+          id: 'bot_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
           name: pickedName,
+          avatar: '🤖',
           score: 0,
           correctCount: 0,
           lastAnsweredQuestion: -1,
           isBot: true,
+          hasAccepted: true,
         },
       ],
     };
@@ -1041,16 +1594,20 @@ export function addBotToChallengeRoom(roomId) {
 
 export function startChallengeGame(roomId) {
   const state = getDatabaseState();
-  const updatedRooms = state.rooms.map((r) =>
-    r.id === roomId
-      ? {
-          ...r,
-          status: 'playing',
-          currentQuestionIndex: 0,
-          questionStartedAt: Date.now(),
-        }
-      : r
-  );
+  const updatedRooms = state.rooms.map((r) => {
+    if (r.id !== roomId) return r;
+    if (!Array.isArray(r.players) || r.players.length < 2) {
+      return r;
+    }
+    const activePlayers = r.players.filter((p) => p.hasAccepted !== false);
+    return {
+      ...r,
+      status: 'playing',
+      currentQuestionIndex: 0,
+      questionStartedAt: Date.now(),
+      players: activePlayers.length > 0 ? activePlayers : r.players,
+    };
+  });
   saveDatabaseState({ ...state, rooms: updatedRooms });
 }
 
@@ -1079,11 +1636,7 @@ export function submitPlayerRoomAnswer({
           lastAnsweredQuestion: questionIndex,
         };
       }
-      if (
-        (p.isBot || p.isInvitedFriend) &&
-        p.id !== playerId &&
-        p.lastAnsweredQuestion < questionIndex
-      ) {
+      if (p.isBot && p.id !== playerId && p.lastAnsweredQuestion < questionIndex) {
         const botCorrect = Math.random() > 0.32;
         const botPoints = botCorrect
           ? 100 + Math.floor(Math.random() * 110)
@@ -1098,17 +1651,22 @@ export function submitPlayerRoomAnswer({
       return p;
     });
 
-    return {
-      ...r,
-      players: updatedPlayers,
-    };
+    return { ...r, players: updatedPlayers };
   });
 
   saveDatabaseState({ ...state, rooms: updatedRooms });
 }
 
-export function advanceOrFinishChallengeRoom(roomId) {
+export function advanceOrFinishChallengeRoom(roomId, expectedQuestionIndex) {
   const state = getDatabaseState();
+  const targetRoom = state.rooms.find((r) => r.id === roomId);
+  if (!targetRoom || targetRoom.status !== 'playing') return;
+  if (
+    typeof expectedQuestionIndex === 'number' &&
+    targetRoom.currentQuestionIndex !== expectedQuestionIndex
+  ) {
+    return;
+  }
   const rankRewards = {};
 
   const updatedRooms = state.rooms.map((r) => {
@@ -1190,4 +1748,87 @@ export function advanceOrFinishChallengeRoom(roomId) {
     rooms: updatedRooms,
     students: updatedStudents,
   });
+}
+
+// ============================================================================
+// حفظ الجلسة والتفضيلات المحلية (AsyncStorage Helpers)
+// ============================================================================
+
+export async function loadSavedSession() {
+  try {
+    const raw = await AsyncStorage.getItem(STORAGE_SESSION_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveSession(session) {
+  try {
+    if (!session) {
+      await AsyncStorage.removeItem(STORAGE_SESSION_KEY);
+    } else {
+      await AsyncStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify(session));
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export async function loadSavedAuthCreds() {
+  try {
+    const raw = await AsyncStorage.getItem(STORAGE_CREDS_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+export async function saveAuthCreds(creds) {
+  try {
+    await AsyncStorage.setItem(STORAGE_CREDS_KEY, JSON.stringify(creds || {}));
+  } catch {
+    // ignore
+  }
+}
+
+export async function loadThemePreference() {
+  try {
+    const val = await AsyncStorage.getItem(STORAGE_THEME_KEY);
+    return val === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
+}
+
+export async function saveThemePreference(theme) {
+  try {
+    await AsyncStorage.setItem(
+      STORAGE_THEME_KEY,
+      theme === 'light' ? 'light' : 'dark'
+    );
+  } catch {
+    // ignore
+  }
+}
+
+export async function loadFontScalePreference() {
+  try {
+    const val = await AsyncStorage.getItem(STORAGE_FONT_SCALE_KEY);
+    if (!val) return DEFAULT_FONT_SCALE;
+    return clampFontScale(Number(val));
+  } catch {
+    return DEFAULT_FONT_SCALE;
+  }
+}
+
+export async function saveFontScalePreference(scale) {
+  try {
+    await AsyncStorage.setItem(
+      STORAGE_FONT_SCALE_KEY,
+      String(clampFontScale(scale))
+    );
+  } catch {
+    // ignore
+  }
 }

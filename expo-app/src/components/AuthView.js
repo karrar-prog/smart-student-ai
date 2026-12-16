@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -6,442 +6,686 @@ import {
   TouchableOpacity,
   ScrollView,
   StyleSheet,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import SmartBookIcon from './SmartBookIcon';
+import { getThemePalette, sf, DEFAULT_FONT_SCALE } from '../theme';
 import {
   loginAdmin,
   loginTeacherBySubject,
   loginOrRegisterStudent,
-  isFirebaseConnected,
+  loadSavedAuthCreds,
+  saveAuthCreds,
 } from '../services/dbService';
 
-export default function AuthView({ dbState, onLoginSuccess }) {
+export default function AuthView({
+  dbState,
+  onLoginSuccess,
+  theme = 'dark',
+  onToggleTheme,
+  fontScale = DEFAULT_FONT_SCALE,
+}) {
+  const C = getThemePalette(theme);
   const [activeTab, setActiveTab] = useState('student');
-  const [studentName, setStudentName] = useState('جعفر امين');
-  const [studentCode, setStudentCode] = useState('1234');
-  const [teacherUsername, setTeacherUsername] = useState('sci5');
-  const [teacherPassword, setTeacherPassword] = useState('123');
-  const [adminUser, setAdminUser] = useState('admin');
-  const [adminPass, setAdminPass] = useState('123');
-  const [error, setError] = useState('');
+
+  const [studentName, setStudentName] = useState('');
+  const [studentCode, setStudentCode] = useState('');
+  const [teacherUser, setTeacherUser] = useState('');
+  const [teacherPass, setTeacherPass] = useState('');
+  const [adminUser, setAdminUser] = useState('');
+  const [adminPass, setAdminPass] = useState('');
+
+  const [showPassword, setShowPassword] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [savedCreds, setSavedCreds] = useState({});
+
+  const pendingStudentsCount = (dbState?.students || []).filter(
+    (s) => s.status === 'pending'
+  ).length;
+
+  useEffect(() => {
+    loadSavedAuthCreds().then((creds) => {
+      if (!creds) return;
+      setSavedCreds(creds);
+      if (creds.student) {
+        setStudentName(creds.student.name || '');
+        setStudentCode(creds.student.code || '');
+      }
+      if (creds.teacher) {
+        setTeacherUser(creds.teacher.username || '');
+        setTeacherPass(creds.teacher.password || '');
+      }
+      if (creds.admin) {
+        setAdminUser(creds.admin.username || '');
+        setAdminPass(creds.admin.password || '');
+      }
+    });
+  }, []);
+
+  const persistRoleCreds = (roleKey, payload) => {
+    const next = { ...savedCreds, [roleKey]: payload };
+    setSavedCreds(next);
+    saveAuthCreds(next);
+  };
 
   const handleSubmit = () => {
-    setError('');
+    setErrorMsg('');
+
     if (activeTab === 'student') {
       if (!studentName.trim() || !studentCode.trim()) {
-        setError('يرجى إدخال اسم الطالب والرمز السري!');
+        setErrorMsg('يرجى إدخال اسمك الرباعي أو الثلاثي والرمز السري للدخول.');
         return;
       }
       const res = loginOrRegisterStudent(studentName, studentCode);
       if (res.error) {
-        setError(res.error);
+        setErrorMsg(res.error);
         return;
       }
+      persistRoleCreds('student', {
+        name: studentName.trim(),
+        code: studentCode.trim(),
+      });
       onLoginSuccess({ role: 'student', studentId: res.student.id });
-    } else if (activeTab === 'teacher') {
-      const session = loginTeacherBySubject(teacherUsername, teacherPassword);
-      if (!session) {
-        setError('اسم المستخدم أو الرمز السري للمعلم غير صحيح!');
+      return;
+    }
+
+    if (activeTab === 'teacher') {
+      if (!teacherUser.trim() || !teacherPass.trim()) {
+        setErrorMsg('يرجى إدخال اسم المستخدم وكلمة المرور الخاصة بالأستاذ.');
         return;
       }
-      onLoginSuccess(session);
-    } else {
-      const session = loginAdmin(adminUser, adminPass);
-      if (!session) {
-        setError('بيانات دخول المدير غير صحيحة!');
+      const teacherSession = loginTeacherBySubject(teacherUser, teacherPass);
+      if (!teacherSession) {
+        setErrorMsg(
+          'بيانات الأستاذ غير صحيحة! تأكد من اسم المستخدم وكلمة المرور من الإدارة.'
+        );
         return;
       }
-      onLoginSuccess(session);
+      persistRoleCreds('teacher', {
+        username: teacherUser.trim(),
+        password: teacherPass.trim(),
+      });
+      onLoginSuccess(teacherSession);
+      return;
+    }
+
+    if (activeTab === 'admin') {
+      if (!adminUser.trim() || !adminPass.trim()) {
+        setErrorMsg('يرجى إدخال اسم المستخدم وكلمة المرور الخاصة بالإدارة.');
+        return;
+      }
+      const adminSession = loginAdmin(adminUser, adminPass);
+      if (!adminSession) {
+        setErrorMsg('اسم المستخدم أو كلمة المرور الخاصة بالإدارة غير صحيحة!');
+        return;
+      }
+      persistRoleCreds('admin', {
+        username: adminUser.trim(),
+        password: adminPass.trim(),
+      });
+      onLoginSuccess(adminSession);
     }
   };
 
+  const activeAccent =
+    activeTab === 'student'
+      ? C.accentIndigo
+      : activeTab === 'teacher'
+      ? C.accentEmerald
+      : C.accentAmber;
+
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
+    <KeyboardAvoidingView
+      style={[styles.container, { backgroundColor: C.bg }]}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      {/* الهيدر الترحيبي */}
-      <View style={styles.heroCard}>
-        <View style={styles.cloudBadge}>
-          <Text style={styles.cloudBadgeText}>
-            {isFirebaseConnected()
-              ? '🟢 متصل بقاعدة بيانات Firebase السحابية'
-              : '⚡ وضع المزامنة السريعة'}
-          </Text>
-        </View>
-        <View style={styles.logoCircle}>
-          <Text style={{ fontSize: 32 }}>✨</Text>
-        </View>
-        <Text style={styles.title}>مساعد الطالب الذكي</Text>
-        <Text style={styles.subtitle}>
-          منصة التعليم التفاعلي والمسابقات والذكاء الاصطناعي 🤖🏆
-        </Text>
-      </View>
-
-      {/* اختيار نوع الحساب */}
-      <View style={styles.tabsRow}>
-        <TouchableOpacity
-          onPress={() => {
-            setError('');
-            setActiveTab('student');
-          }}
-          style={[
-            styles.tabBtn,
-            activeTab === 'student' && styles.tabBtnStudent,
-          ]}
-        >
-          <Text
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {/* شريط علوي لتبديل الوضع النهاري والليلي */}
+        <View style={styles.topRow}>
+          <TouchableOpacity
+            onPress={onToggleTheme}
             style={[
-              styles.tabBtnText,
-              activeTab === 'student' && styles.tabBtnTextActive,
+              styles.themeBtn,
+              { backgroundColor: C.bgCard, borderColor: C.border },
             ]}
+            activeOpacity={0.8}
           >
-            👨‍🎓 طالب
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          onPress={() => {
-            setError('');
-            setActiveTab('teacher');
-          }}
-          style={[
-            styles.tabBtn,
-            activeTab === 'teacher' && styles.tabBtnTeacher,
-          ]}
-        >
-          <Text
-            style={[
-              styles.tabBtnText,
-              activeTab === 'teacher' && styles.tabBtnTextActive,
-            ]}
-          >
-            👨‍🏫 معلم المادة
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          onPress={() => {
-            setError('');
-            setActiveTab('admin');
-          }}
-          style={[styles.tabBtn, activeTab === 'admin' && styles.tabBtnAdmin]}
-        >
-          <Text
-            style={[
-              styles.tabBtnText,
-              activeTab === 'admin' && styles.tabBtnTextActive,
-            ]}
-          >
-            🛡️ الإدارة
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* نموذج تسجيل الدخول */}
-      <View style={styles.formCard}>
-        {Boolean(error) && (
-          <View style={styles.errorBox}>
-            <Text style={styles.errorText}>⚠️ {error}</Text>
-          </View>
-        )}
-
-        {activeTab === 'student' && (
-          <View style={styles.fieldsWrap}>
-            <Text style={styles.label}>اسم الطالب الثلاثي أو الثنائي</Text>
-            <TextInput
-              style={styles.input}
-              value={studentName}
-              onChangeText={setStudentName}
-              placeholder="مثال: جعفر امين"
-              placeholderTextColor="#64748b"
-              textAlign="right"
+            <Ionicons
+              name={C.isLight ? 'moon' : 'sunny'}
+              size={18}
+              color={C.isLight ? C.accentIndigo : '#fbbf24'}
             />
-
-            <Text style={styles.label}>الرمز السري للطالب</Text>
-            <TextInput
-              style={styles.input}
-              value={studentCode}
-              onChangeText={setStudentCode}
-              placeholder="مثال: 1234"
-              placeholderTextColor="#64748b"
-              textAlign="right"
-            />
-
-            <TouchableOpacity style={styles.submitBtnIndigo} onPress={handleSubmit}>
-              <Text style={styles.submitBtnText}>دخول لمنصة الطالب 🚀</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {activeTab === 'teacher' && (
-          <View style={styles.fieldsWrap}>
-            <Text style={styles.label}>معرّف المادة (Username)</Text>
-            <TextInput
-              style={styles.input}
-              value={teacherUsername}
-              onChangeText={setTeacherUsername}
-              placeholder="مثال: sci5 أو math5"
-              placeholderTextColor="#64748b"
-              autoCapitalize="none"
-              textAlign="right"
-            />
-
-            <Text style={styles.label}>الرمز السري للمعلم</Text>
-            <TextInput
-              style={styles.input}
-              value={teacherPassword}
-              onChangeText={setTeacherPassword}
-              placeholder="مثال: 123"
-              placeholderTextColor="#64748b"
-              secureTextEntry
-              textAlign="right"
-            />
-
-            <TouchableOpacity
-              style={styles.submitBtnEmerald}
-              onPress={handleSubmit}
+            <Text
+              style={{
+                color: C.textSecondary,
+                fontSize: sf(12, fontScale),
+                fontWeight: '700',
+              }}
             >
-              <Text style={styles.submitBtnText}>دخول لوحة أستاذ المادة 📚</Text>
-            </TouchableOpacity>
+              {C.isLight ? 'الوضع الليلي' : 'الوضع الصباحي'}
+            </Text>
+          </TouchableOpacity>
+        </View>
 
-            <View style={styles.quickList}>
-              <Text style={styles.quickTitle}>حسابات المعلمين السريعة:</Text>
-              <View style={styles.quickChips}>
-                {(dbState.subjects || []).slice(0, 4).map((sub) => (
-                  <TouchableOpacity
-                    key={sub.id}
-                    onPress={() => {
-                      setTeacherUsername(sub.teacherUsername);
-                      setTeacherPassword(sub.teacherPassword);
-                    }}
-                    style={styles.quickChip}
-                  >
-                    <Text style={styles.quickChipText}>
-                      {sub.icon} {sub.name} ({sub.teacherUsername})
+        {/* الشعار والعنوان */}
+        <View style={styles.heroBox}>
+          <View
+            style={[
+              styles.logoCircle,
+              {
+                backgroundColor: C.isLight ? '#ffffff' : '#1e293b',
+                borderColor: C.isLight ? '#e0e7ff' : '#334155',
+              },
+            ]}
+          >
+            <SmartBookIcon size={50} />
+          </View>
+          <Text
+            style={[
+              styles.appTitle,
+              { color: C.text, fontSize: sf(25, fontScale) },
+            ]}
+          >
+            مساعد الطالب الذكي
+          </Text>
+          <Text
+            style={[
+              styles.appSubtitle,
+              { color: C.textMuted, fontSize: sf(13, fontScale) },
+            ]}
+          >
+            منصة المراجعة التفاعلية والتحديات الذكية بالذكاء الاصطناعي
+          </Text>
+        </View>
+
+        {/* بطاقة تسجيل الدخول */}
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: C.bgCard, borderColor: C.border },
+          ]}
+        >
+          {/* تبويبات الأدوار الثلاثة */}
+          <View
+            style={[
+              styles.tabsRow,
+              { backgroundColor: C.bgCardAlt, borderColor: C.border },
+            ]}
+          >
+            {[
+              { id: 'student', label: 'الطالب', icon: 'school', color: C.accentIndigo },
+              { id: 'teacher', label: 'الأستاذ', icon: 'book', color: C.accentEmerald },
+              { id: 'admin', label: 'الإدارة', icon: 'shield-checkmark', color: C.accentAmber },
+            ].map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <TouchableOpacity
+                  key={tab.id}
+                  onPress={() => {
+                    setActiveTab(tab.id);
+                    setErrorMsg('');
+                  }}
+                  style={[
+                    styles.tabBtn,
+                    active && { backgroundColor: tab.color },
+                  ]}
+                  activeOpacity={0.85}
+                >
+                  <View style={styles.tabInner}>
+                    <Ionicons
+                      name={tab.icon}
+                      size={16}
+                      color={active ? '#ffffff' : C.textMuted}
+                    />
+                    <Text
+                      style={{
+                        color: active ? '#ffffff' : C.textSecondary,
+                        fontSize: sf(12.5, fontScale),
+                        fontWeight: '800',
+                      }}
+                    >
+                      {tab.label}
                     </Text>
-                  </TouchableOpacity>
-                ))}
+                    {tab.id === 'admin' && pendingStudentsCount > 0 && (
+                      <View style={styles.pendingDot}>
+                        <Text style={styles.pendingDotText}>
+                          {pendingStudentsCount}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {/* رسالة الخطأ */}
+          {!!errorMsg && (
+            <View
+              style={[
+                styles.errorBox,
+                {
+                  backgroundColor: C.badgeRoseBg,
+                  borderColor: C.accentRose,
+                },
+              ]}
+            >
+              <Ionicons name="alert-circle" size={18} color={C.accentRose} />
+              <Text
+                style={{
+                  flex: 1,
+                  color: C.badgeRoseText,
+                  fontSize: sf(12, fontScale),
+                  fontWeight: '700',
+                  textAlign: 'right',
+                }}
+              >
+                {errorMsg}
+              </Text>
+            </View>
+          )}
+
+          {/* حقول الإدخال حسب الدور */}
+          {activeTab === 'student' && (
+            <View style={styles.fieldsWrap}>
+              <Text
+                style={[
+                  styles.label,
+                  { color: C.textSecondary, fontSize: sf(12.5, fontScale) },
+                ]}
+              >
+                الاسم الكامل للطالب
+              </Text>
+              <View
+                style={[
+                  styles.inputRow,
+                  { backgroundColor: C.bgInput, borderColor: C.borderStrong },
+                ]}
+              >
+                <Ionicons name="person-outline" size={18} color={C.textMuted} />
+                <TextInput
+                  value={studentName}
+                  onChangeText={setStudentName}
+                  placeholder="مثال: مجتبى كرار حساني"
+                  placeholderTextColor={C.textMuted}
+                  style={[
+                    styles.input,
+                    { color: C.text, fontSize: sf(14, fontScale) },
+                  ]}
+                  textAlign="right"
+                />
+              </View>
+
+              <Text
+                style={[
+                  styles.label,
+                  { color: C.textSecondary, fontSize: sf(12.5, fontScale) },
+                ]}
+              >
+                الرمز السري (كلمة المرور)
+              </Text>
+              <View
+                style={[
+                  styles.inputRow,
+                  { backgroundColor: C.bgInput, borderColor: C.borderStrong },
+                ]}
+              >
+                <TouchableOpacity
+                  onPress={() => setShowPassword((p) => !p)}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Ionicons
+                    name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                    size={18}
+                    color={C.textMuted}
+                  />
+                </TouchableOpacity>
+                <TextInput
+                  value={studentCode}
+                  onChangeText={setStudentCode}
+                  placeholder="أدخل رمزك السري"
+                  placeholderTextColor={C.textMuted}
+                  secureTextEntry={!showPassword}
+                  style={[
+                    styles.input,
+                    { color: C.text, fontSize: sf(14, fontScale) },
+                  ]}
+                  textAlign="right"
+                  onSubmitEditing={handleSubmit}
+                />
+              </View>
+
+              <Text
+                style={{
+                  color: C.textMuted,
+                  fontSize: sf(11.5, fontScale),
+                  textAlign: 'right',
+                  lineHeight: sf(18, fontScale),
+                }}
+              >
+                💡 إذا كنت طالباً جديداً سيتم إنشاء حسابك تلقائياً، وإذا سجلت سابقاً سيعود بك لنفس حسابك ونقاطك.
+              </Text>
+            </View>
+          )}
+
+          {activeTab === 'teacher' && (
+            <View style={styles.fieldsWrap}>
+              <Text
+                style={[
+                  styles.label,
+                  { color: C.textSecondary, fontSize: sf(12.5, fontScale) },
+                ]}
+              >
+                اسم مستخدم الأستاذ
+              </Text>
+              <View
+                style={[
+                  styles.inputRow,
+                  { backgroundColor: C.bgInput, borderColor: C.borderStrong },
+                ]}
+              >
+                <Ionicons name="person-circle-outline" size={18} color={C.textMuted} />
+                <TextInput
+                  value={teacherUser}
+                  onChangeText={setTeacherUser}
+                  placeholder="مثال: sci5"
+                  placeholderTextColor={C.textMuted}
+                  autoCapitalize="none"
+                  style={[
+                    styles.input,
+                    { color: C.text, fontSize: sf(14, fontScale) },
+                  ]}
+                  textAlign="right"
+                />
+              </View>
+
+              <Text
+                style={[
+                  styles.label,
+                  { color: C.textSecondary, fontSize: sf(12.5, fontScale) },
+                ]}
+              >
+                كلمة المرور
+              </Text>
+              <View
+                style={[
+                  styles.inputRow,
+                  { backgroundColor: C.bgInput, borderColor: C.borderStrong },
+                ]}
+              >
+                <TouchableOpacity onPress={() => setShowPassword((p) => !p)}>
+                  <Ionicons
+                    name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                    size={18}
+                    color={C.textMuted}
+                  />
+                </TouchableOpacity>
+                <TextInput
+                  value={teacherPass}
+                  onChangeText={setTeacherPass}
+                  placeholder="أدخل كلمة مرور المادة"
+                  placeholderTextColor={C.textMuted}
+                  secureTextEntry={!showPassword}
+                  autoCapitalize="none"
+                  style={[
+                    styles.input,
+                    { color: C.text, fontSize: sf(14, fontScale) },
+                  ]}
+                  textAlign="right"
+                  onSubmitEditing={handleSubmit}
+                />
               </View>
             </View>
-          </View>
-        )}
+          )}
 
-        {activeTab === 'admin' && (
-          <View style={styles.fieldsWrap}>
-            <Text style={styles.label}>اسم مستخدم المدير</Text>
-            <TextInput
-              style={styles.input}
-              value={adminUser}
-              onChangeText={setAdminUser}
-              placeholder="admin"
-              placeholderTextColor="#64748b"
-              autoCapitalize="none"
-              textAlign="right"
-            />
+          {activeTab === 'admin' && (
+            <View style={styles.fieldsWrap}>
+              <Text
+                style={[
+                  styles.label,
+                  { color: C.textSecondary, fontSize: sf(12.5, fontScale) },
+                ]}
+              >
+                اسم مستخدم الإدارة
+              </Text>
+              <View
+                style={[
+                  styles.inputRow,
+                  { backgroundColor: C.bgInput, borderColor: C.borderStrong },
+                ]}
+              >
+                <Ionicons name="shield-outline" size={18} color={C.textMuted} />
+                <TextInput
+                  value={adminUser}
+                  onChangeText={setAdminUser}
+                  placeholder="أدخل اسم مستخدم المدير"
+                  placeholderTextColor={C.textMuted}
+                  autoCapitalize="none"
+                  style={[
+                    styles.input,
+                    { color: C.text, fontSize: sf(14, fontScale) },
+                  ]}
+                  textAlign="right"
+                />
+              </View>
 
-            <Text style={styles.label}>كلمة المرور</Text>
-            <TextInput
-              style={styles.input}
-              value={adminPass}
-              onChangeText={setAdminPass}
-              placeholder="123"
-              placeholderTextColor="#64748b"
-              secureTextEntry
-              textAlign="right"
-            />
+              <Text
+                style={[
+                  styles.label,
+                  { color: C.textSecondary, fontSize: sf(12.5, fontScale) },
+                ]}
+              >
+                كلمة مرور الإدارة
+              </Text>
+              <View
+                style={[
+                  styles.inputRow,
+                  { backgroundColor: C.bgInput, borderColor: C.borderStrong },
+                ]}
+              >
+                <TouchableOpacity onPress={() => setShowPassword((p) => !p)}>
+                  <Ionicons
+                    name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                    size={18}
+                    color={C.textMuted}
+                  />
+                </TouchableOpacity>
+                <TextInput
+                  value={adminPass}
+                  onChangeText={setAdminPass}
+                  placeholder="أدخل كلمة مرور الإدارة"
+                  placeholderTextColor={C.textMuted}
+                  secureTextEntry={!showPassword}
+                  autoCapitalize="none"
+                  style={[
+                    styles.input,
+                    { color: C.text, fontSize: sf(14, fontScale) },
+                  ]}
+                  textAlign="right"
+                  onSubmitEditing={handleSubmit}
+                />
+              </View>
+            </View>
+          )}
 
-            <TouchableOpacity style={styles.submitBtnAmber} onPress={handleSubmit}>
-              <Text style={styles.submitBtnText}>دخول لوحة الإدارة العامة 🛡️</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-      </View>
-    </ScrollView>
+          {/* زر الدخول */}
+          <TouchableOpacity
+            onPress={handleSubmit}
+            style={[styles.submitBtn, { backgroundColor: activeAccent }]}
+            activeOpacity={0.85}
+          >
+            <Ionicons name="log-in-outline" size={20} color="#ffffff" />
+            <Text style={[styles.submitText, { fontSize: sf(15, fontScale) }]}>
+              {activeTab === 'student'
+                ? 'دخول الطالب'
+                : activeTab === 'teacher'
+                ? 'دخول بوابة الأستاذ'
+                : 'دخول لوحة الإدارة'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* توقيع المبرمج */}
+        <View style={styles.footerBox}>
+          <Text
+            style={{
+              color: C.textMuted,
+              fontSize: sf(12, fontScale),
+              fontWeight: '700',
+            }}
+          >
+            تمت البرمجة بواسطة مجتبى كرار ✨
+          </Text>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#020617',
+  container: { flex: 1 },
+  scrollContent: {
+    flexGrow: 1,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    justifyContent: 'center',
   },
-  content: {
-    padding: 18,
-    paddingBottom: 40,
+  topRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-start',
+    marginBottom: 14,
   },
-  heroCard: {
-    backgroundColor: '#0f172a',
-    borderRadius: 26,
-    padding: 20,
+  themeBtn: {
+    flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#1e293b',
-    marginBottom: 16,
-  },
-  cloudBadge: {
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
-    borderColor: 'rgba(16, 185, 129, 0.4)',
-    borderWidth: 1,
+    gap: 6,
     paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 999,
-    marginBottom: 12,
+    paddingVertical: 8,
+    borderRadius: 14,
+    borderWidth: 1,
   },
-  cloudBadgeText: {
-    color: '#6ee7b7',
-    fontSize: 11,
-    fontWeight: 'bold',
+  heroBox: {
+    alignItems: 'center',
+    marginBottom: 22,
   },
   logoCircle: {
-    width: 68,
-    height: 68,
-    borderRadius: 22,
-    backgroundColor: '#4f46e5',
+    width: 84,
+    height: 84,
+    borderRadius: 26,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 10,
+    marginBottom: 12,
+    shadowColor: '#4f46e5',
+    shadowOpacity: 0.25,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 6,
   },
-  title: {
-    color: '#ffffff',
-    fontSize: 22,
-    fontWeight: 'bold',
+  appTitle: {
+    fontWeight: '900',
     textAlign: 'center',
+    marginBottom: 6,
   },
-  subtitle: {
-    color: '#94a3b8',
-    fontSize: 12,
+  appSubtitle: {
     textAlign: 'center',
-    marginTop: 6,
+    lineHeight: 20,
+  },
+  card: {
+    borderRadius: 24,
+    borderWidth: 1,
+    padding: 18,
+    gap: 14,
+    shadowColor: '#000',
+    shadowOpacity: 0.14,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 4,
   },
   tabsRow: {
     flexDirection: 'row-reverse',
-    gap: 8,
-    marginBottom: 16,
+    borderRadius: 16,
+    padding: 4,
+    borderWidth: 1,
+    gap: 4,
   },
   tabBtn: {
     flex: 1,
-    backgroundColor: '#0f172a',
-    borderWidth: 1,
-    borderColor: '#1e293b',
-    paddingVertical: 12,
-    borderRadius: 16,
+    borderRadius: 12,
+    paddingVertical: 10,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  tabBtnStudent: {
-    backgroundColor: '#4f46e5',
-    borderColor: '#818cf8',
+  tabInner: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 5,
   },
-  tabBtnTeacher: {
-    backgroundColor: '#059669',
-    borderColor: '#34d399',
+  pendingDot: {
+    backgroundColor: '#ef4444',
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  tabBtnAdmin: {
-    backgroundColor: '#d97706',
-    borderColor: '#fbbf24',
-  },
-  tabBtnText: {
-    color: '#94a3b8',
-    fontSize: 12,
-    fontWeight: 'bold',
-  },
-  tabBtnTextActive: {
+  pendingDotText: {
     color: '#ffffff',
-  },
-  formCard: {
-    backgroundColor: '#0f172a',
-    borderRadius: 24,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: '#1e293b',
+    fontSize: 10,
+    fontWeight: '900',
   },
   errorBox: {
-    backgroundColor: 'rgba(244, 63, 94, 0.15)',
-    borderColor: '#f43f5e',
-    borderWidth: 1,
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 8,
+    padding: 12,
     borderRadius: 14,
-    padding: 10,
-    marginBottom: 12,
-  },
-  errorText: {
-    color: '#fecdd3',
-    fontSize: 12,
-    fontWeight: 'bold',
-    textAlign: 'right',
+    borderWidth: 1,
   },
   fieldsWrap: {
-    gap: 10,
+    gap: 8,
   },
   label: {
-    color: '#cbd5e1',
-    fontSize: 12,
-    fontWeight: 'bold',
+    fontWeight: '800',
     textAlign: 'right',
+    marginTop: 4,
+  },
+  inputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    minHeight: 48,
+    gap: 8,
   },
   input: {
-    backgroundColor: '#020617',
-    borderWidth: 1,
-    borderColor: '#1e293b',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    color: '#ffffff',
-    fontSize: 13,
+    flex: 1,
+    paddingVertical: 10,
+    fontWeight: '600',
   },
-  submitBtnIndigo: {
-    backgroundColor: '#4f46e5',
-    borderRadius: 16,
-    paddingVertical: 14,
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  submitBtnEmerald: {
-    backgroundColor: '#059669',
-    borderRadius: 16,
-    paddingVertical: 14,
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  submitBtnAmber: {
-    backgroundColor: '#d97706',
-    borderRadius: 16,
-    paddingVertical: 14,
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  submitBtnText: {
-    color: '#ffffff',
-    fontSize: 13,
-    fontWeight: 'bold',
-  },
-  quickList: {
-    marginTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: '#1e293b',
-    paddingTop: 10,
-  },
-  quickTitle: {
-    color: '#94a3b8',
-    fontSize: 11,
-    fontWeight: 'bold',
-    textAlign: 'right',
-    marginBottom: 8,
-  },
-  quickChips: {
+  submitBtn: {
     flexDirection: 'row-reverse',
-    flexWrap: 'wrap',
-    gap: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: 16,
+    paddingVertical: 14,
+    marginTop: 6,
   },
-  quickChip: {
-    backgroundColor: '#020617',
-    borderWidth: 1,
-    borderColor: '#1e293b',
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+  submitText: {
+    color: '#ffffff',
+    fontWeight: '900',
   },
-  quickChipText: {
-    color: '#cbd5e1',
-    fontSize: 11,
+  footerBox: {
+    marginTop: 22,
+    alignItems: 'center',
   },
 });
