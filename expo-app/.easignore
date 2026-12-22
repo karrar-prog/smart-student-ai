@@ -2,6 +2,7 @@ node_modules/
 .expo/
 dist/
 builds/
+credentials.json
 *.aab
 *.apk
 *.ipa

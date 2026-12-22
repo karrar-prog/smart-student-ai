@@ -9,6 +9,8 @@ expo-app/node_modules/
 expo-app/.expo/
 expo-app/dist/
 expo-app/builds/
+expo-app/credentials.json
+credentials.json
 *.aab
 *.apk
 *.ipa
