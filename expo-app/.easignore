@@ -1,4 +1,11 @@
 node_modules/
 .expo/
 dist/
+builds/
+*.aab
+*.apk
+*.ipa
+*.p8
+*.p12
+*service-account*.json
 *.log
