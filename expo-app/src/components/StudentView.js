@@ -897,7 +897,7 @@ export default function StudentView({
               },
               {
                 backgroundColor: C.bgCard,
-                borderColor: C.accentIndigo,
+                borderColor: C.accentSky,
               },
               APPLE_CARD_SHADOW,
             ]}
@@ -974,13 +974,13 @@ export default function StudentView({
               <View
                 style={[
                   styles.liveInviteIconBox,
-                  { backgroundColor: C.badgeIndigoBg },
+                  { backgroundColor: C.badgeSkyBg },
                 ]}
               >
                 <Ionicons
                   name="notifications"
                   size={18}
-                  color={C.accentIndigo}
+                  color={C.accentSky}
                 />
               </View>
             </View>

@@ -3008,7 +3008,7 @@ export default function StudentView({
                 onClick={() => setChallengeSubTab('friends')}
                 className={`py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition ${
                   challengeSubTab === 'friends'
-                    ? 'bg-rose-600 text-white shadow-lg shadow-rose-600/30'
+                    ? 'bg-sky-600 text-white shadow-lg shadow-sky-600/30'
                     : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
                 }`}
               >
@@ -3250,7 +3250,7 @@ export default function StudentView({
 
                 <button
                   onClick={handleCreateRoom}
-                  className="w-full btn-3d-rose py-3 rounded-2xl text-xs font-black text-white flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full bg-sky-600 hover:bg-sky-500 py-3 rounded-2xl text-xs font-black text-white flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-sky-600/30 transition"
                 >
                   <Swords className="w-4 h-4" />
                   <span>إنشاء غرفة التحدي الآن 🚀</span>
@@ -3261,7 +3261,7 @@ export default function StudentView({
                     onClick={() => setSelectedChallengeTier('standard')}
                     className={`p-2.5 rounded-2xl border cursor-pointer transition ${
                       selectedChallengeTier === 'standard'
-                        ? 'bg-indigo-600/20 border-indigo-400 text-white'
+                        ? 'bg-sky-600/20 border-sky-400 text-white'
                         : 'bg-slate-950 border-slate-800 text-slate-400'
                     }`}
                   >
@@ -3299,8 +3299,8 @@ export default function StudentView({
                   </label>
 
                   {/* شريط البحث الذكي أعلى دروس التحدي */}
-                  <div className="bg-slate-950 border-2 border-indigo-500/70 focus-within:border-indigo-400 rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5 shadow-md">
-                    <Search className="w-4 h-4 text-indigo-400 shrink-0" />
+                  <div className="bg-slate-950 border-2 border-sky-500/70 focus-within:border-sky-400 rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5 shadow-md">
+                    <Search className="w-4 h-4 text-sky-400 shrink-0" />
                     <input
                       type="text"
                       value={lessonSearchQuery}
@@ -3339,14 +3339,14 @@ export default function StudentView({
                             onClick={() => setSelectedRoomLessonId(les.id)}
                             className={`w-full p-3.5 rounded-2xl border text-right flex items-center justify-between gap-3 cursor-pointer transition ${
                               isPicked
-                                ? 'bg-indigo-600/20 border-indigo-400 text-white shadow-sm'
+                                ? 'bg-sky-600/20 border-sky-400 text-white shadow-sm'
                                 : les.isCombined
                                 ? 'bg-slate-950 border-emerald-500/40 text-slate-200 hover:border-emerald-400'
                                 : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700'
                             }`}
                           >
                             <div className="min-w-0">
-                              <span className="text-sm font-black text-indigo-300 block">
+                              <span className="text-sm font-black text-sky-300 block">
                                 {les.subjectName}
                               </span>
                               <p className="text-xs font-bold text-white truncate mt-0.5">
@@ -3365,7 +3365,7 @@ export default function StudentView({
 
                 {invitedRooms.length > 0 && (
                   <div className="pt-2.5 border-t border-slate-800 space-y-2">
-                    <h3 className="text-[11px] font-black text-indigo-300 flex items-center gap-1.5">
+                    <h3 className="text-[11px] font-black text-sky-300 flex items-center gap-1.5">
                       <Users className="w-3.5 h-3.5" />
                       <span>دعوات التحدي من أصدقائك:</span>
                     </h3>
@@ -3373,13 +3373,13 @@ export default function StudentView({
                       {invitedRooms.map((r) => (
                         <div
                           key={r.id}
-                          className="bg-slate-950 border border-indigo-500/40 rounded-2xl p-3 flex items-center justify-between gap-2"
+                          className="bg-slate-950 border border-sky-500/40 rounded-2xl p-3 flex items-center justify-between gap-2"
                         >
                           <div className="min-w-0">
                             <p className="text-xs font-black text-white truncate">
                               دعوة من {r.hostName} ⚔️
                             </p>
-                            <p className="text-[10px] text-indigo-300 truncate mt-0.5">
+                            <p className="text-[10px] text-sky-300 truncate mt-0.5">
                               {r.lessonTitle}
                             </p>
                           </div>
@@ -3390,7 +3390,7 @@ export default function StudentView({
                                 acceptChallengeInvitation(r.id, student.id);
                                 setActiveRoomId(r.id);
                               }}
-                              className="btn-3d-indigo px-3 py-1.5 rounded-xl text-[11px] font-black text-white cursor-pointer"
+                              className="bg-sky-600 hover:bg-sky-500 px-3 py-1.5 rounded-xl text-[11px] font-black text-white cursor-pointer transition"
                             >
                               قبول الدعوة 🚀
                             </button>
@@ -3427,11 +3427,11 @@ export default function StudentView({
               >
                 <div
                   onClick={(e) => e.stopPropagation()}
-                  className="bg-slate-900 border border-indigo-500/40 rounded-3xl max-w-sm w-full p-5 text-center space-y-4 shadow-2xl cursor-default"
+                  className="bg-slate-900 border border-sky-500/40 rounded-3xl max-w-sm w-full p-5 text-center space-y-4 shadow-2xl cursor-default"
                 >
                   {countdown !== null ? (
                     <div className="py-10 space-y-3">
-                      <p className="text-sm font-bold text-indigo-300">
+                      <p className="text-sm font-bold text-sky-300">
                         استعدوا! المسابقة تبدأ خلال...
                       </p>
                       <div className="text-6xl font-black text-amber-400 animate-bounce">
@@ -3472,8 +3472,8 @@ export default function StudentView({
                         </button>
                       </div>
 
-                      <div className="bg-slate-950 border-2 border-dashed border-indigo-500/50 rounded-2xl p-3.5 space-y-2.5">
-                        <p className="text-xs font-bold text-indigo-300">
+                      <div className="bg-slate-950 border-2 border-dashed border-sky-500/50 rounded-2xl p-3.5 space-y-2.5">
+                        <p className="text-xs font-bold text-sky-300">
                           📚 {activeRoom.lessonTitle}
                         </p>
                         <button
@@ -3481,9 +3481,9 @@ export default function StudentView({
                           onClick={() =>
                             setShowInviteFriendsList((prev) => !prev)
                           }
-                          className="w-full bg-indigo-950 hover:bg-indigo-900 border border-indigo-500/60 text-indigo-200 text-xs font-black py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 cursor-pointer transition"
+                          className="w-full bg-sky-600 hover:bg-sky-500 border border-sky-400/60 text-white text-xs font-black py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 cursor-pointer transition"
                         >
-                          <Users className="w-4 h-4 text-indigo-400" />
+                          <Users className="w-4 h-4 text-white" />
                           <span>+ إضافة المنافس</span>
                         </button>
 
@@ -3541,7 +3541,7 @@ export default function StudentView({
                                         className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition ${
                                           isInvited
                                             ? 'bg-emerald-500/20 text-emerald-300 cursor-default'
-                                            : 'bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer'
+                                            : 'bg-sky-600 hover:bg-sky-500 text-white cursor-pointer'
                                         }`}
                                       >
                                         {isInvited ? 'تمت الدعوة ✅' : 'دعوة +'}

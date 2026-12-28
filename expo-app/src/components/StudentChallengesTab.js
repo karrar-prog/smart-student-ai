@@ -411,10 +411,10 @@ export default function StudentChallengesTab({
                     إلغاء الغرفة
                   </Text>
                 </TouchableOpacity>
-                <View style={[styles.codeBadge, { backgroundColor: C.badgeIndigoBg }]}>
+                <View style={[styles.codeBadge, { backgroundColor: C.badgeSkyBg }]}>
                   <Text
                     style={{
-                      color: C.badgeIndigoText,
+                      color: C.badgeSkyText,
                       fontSize: sf(13, fontScale),
                       fontWeight: '900',
                     }}
@@ -535,7 +535,7 @@ export default function StudentChallengesTab({
                       onPress={() => setShowInlineInvite((prev) => !prev)}
                       style={[
                         styles.actionBtn,
-                        { backgroundColor: C.accentIndigo },
+                        { backgroundColor: C.accentSky },
                       ]}
                       activeOpacity={0.82}
                     >
@@ -568,12 +568,12 @@ export default function StudentChallengesTab({
                           onPress={() => setShowInviteModal(true)}
                           style={[
                             styles.miniExpandBtn,
-                            { backgroundColor: C.badgeIndigoBg },
+                            { backgroundColor: C.badgeSkyBg },
                           ]}
                         >
                           <Text
                             style={{
-                              color: C.badgeIndigoText,
+                              color: C.badgeSkyText,
                               fontSize: sf(10.5, fontScale),
                               fontWeight: '800',
                             }}
@@ -677,7 +677,7 @@ export default function StudentChallengesTab({
                                     {
                                       backgroundColor: invited
                                         ? C.badgeEmeraldBg
-                                        : C.accentIndigo,
+                                        : C.accentSky,
                                       paddingVertical: 7,
                                       paddingHorizontal: 12,
                                     },
@@ -720,7 +720,7 @@ export default function StudentChallengesTab({
                                     size={30}
                                     bgColor={
                                       COLOR_THEMES[friend.profileColor]
-                                        ?.primary || C.accentIndigo
+                                        ?.primary || C.accentSky
                                     }
                                     borderRadius={10}
                                   />
@@ -822,10 +822,10 @@ export default function StudentChallengesTab({
                         {
                           backgroundColor:
                             p.id === student?.id
-                              ? C.badgeIndigoBg
+                              ? C.badgeSkyBg
                               : C.bgCard,
                           borderColor:
-                            p.id === student?.id ? C.accentIndigo : C.border,
+                            p.id === student?.id ? C.accentSky : C.border,
                         },
                       ]}
                     >
@@ -994,7 +994,7 @@ export default function StudentChallengesTab({
                 onPress={() => setActiveRoomId(null)}
                 style={[
                   styles.startBtn,
-                  { backgroundColor: C.accentIndigo, width: '100%', marginTop: 8 },
+                  { backgroundColor: C.accentSky, width: '100%', marginTop: 8 },
                 ]}
               >
                 <Text
@@ -1074,7 +1074,7 @@ export default function StudentChallengesTab({
                             {
                               backgroundColor: invited
                                 ? C.badgeEmeraldBg
-                                : C.accentIndigo,
+                                : C.accentSky,
                             },
                           ]}
                         >
@@ -1103,7 +1103,7 @@ export default function StudentChallengesTab({
                             size={32}
                             bgColor={
                               COLOR_THEMES[friend.profileColor]?.primary ||
-                              C.accentIndigo
+                              C.accentSky
                             }
                           />
                         </View>
@@ -1195,7 +1195,7 @@ export default function StudentChallengesTab({
               onPress={() => setQuizLesson(null)}
               style={[
                 styles.startBtn,
-                { backgroundColor: C.accentIndigo, width: '100%', marginTop: 10 },
+                { backgroundColor: C.accentSky, width: '100%', marginTop: 10 },
               ]}
             >
               <Text
@@ -1233,7 +1233,7 @@ export default function StudentChallengesTab({
               </TouchableOpacity>
               <Text
                 style={{
-                  color: C.accentIndigo,
+                  color: C.accentSky,
                   fontSize: sf(13, fontScale),
                   fontWeight: '900',
                 }}
@@ -1364,7 +1364,7 @@ export default function StudentChallengesTab({
           style={[
             styles.subTabBtn,
             isTablet && { paddingVertical: 14, borderRadius: 14 },
-            subTab === 'friends' && { backgroundColor: C.accentIndigo },
+            subTab === 'friends' && { backgroundColor: C.accentSky },
           ]}
         >
           <Text
@@ -1386,12 +1386,12 @@ export default function StudentChallengesTab({
             <View
               style={[
                 styles.card,
-                { backgroundColor: C.bgCard, borderColor: C.accentIndigo },
+                { backgroundColor: C.bgCard, borderColor: C.accentSky },
               ]}
             >
               <Text
                 style={{
-                  color: C.accentIndigo,
+                  color: C.accentSky,
                   fontSize: sf(13.5, fontScale),
                   fontWeight: '900',
                   textAlign: 'right',
@@ -1434,7 +1434,7 @@ export default function StudentChallengesTab({
                       }}
                       style={[
                         styles.smallBtn,
-                        { backgroundColor: C.accentIndigo },
+                        { backgroundColor: C.accentSky },
                       ]}
                     >
                       <Text
@@ -1514,16 +1514,16 @@ export default function StudentChallengesTab({
                 styles.tierBtn,
                 {
                   backgroundColor:
-                    challengeTier === 'standard' ? C.badgeIndigoBg : C.bgCard,
+                    challengeTier === 'standard' ? C.badgeSkyBg : C.bgCard,
                   borderColor:
-                    challengeTier === 'standard' ? C.accentIndigo : C.border,
+                    challengeTier === 'standard' ? C.accentSky : C.border,
                 },
               ]}
             >
               <Text
                 style={{
                   color:
-                    challengeTier === 'standard' ? C.badgeIndigoText : C.text,
+                    challengeTier === 'standard' ? C.badgeSkyText : C.text,
                   fontSize: sf(12.5, fontScale),
                   fontWeight: '900',
                 }}
@@ -1566,7 +1566,7 @@ export default function StudentChallengesTab({
             { color: C.text, fontSize: sf(13.5, fontScale) },
           ]}
         />
-        <Ionicons name="search" size={18} color={C.accentIndigo} />
+        <Ionicons name="search" size={18} color={C.accentSky} />
       </View>
 
       {/* قائمة الدروس لبدء التحدي أو الامتحان */}
@@ -1613,7 +1613,7 @@ export default function StudentChallengesTab({
                   },
                   {
                     backgroundColor:
-                      subTab === 'friends' ? C.accentIndigo : C.accentEmerald,
+                      subTab === 'friends' ? C.accentSky : C.accentEmerald,
                   },
                 ]}
               >
