@@ -1,8 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  BookOpen,
-  Upload,
-  FileText,
   Image as ImageIcon,
   FileUp,
   Sparkles,
@@ -11,15 +8,17 @@ import {
   Trash2,
   Eye,
   Loader2,
-  HelpCircle,
   Sun,
   Moon,
-  Settings,
   Camera,
   X,
   Mic,
   Square,
   Pencil,
+  Plus,
+  ChevronUp,
+  Search,
+  Music,
 } from 'lucide-react';
 import { analyzeLessonWithAI } from '../services/aiService';
 import {
@@ -30,6 +29,19 @@ import {
   updateTeacherProfile,
 } from '../services/dbService';
 
+const TEACHER_AVATARS = [
+  '👨‍🏫',
+  '👩‍🏫',
+  '🔬',
+  '📐',
+  '🌍',
+  '🕌',
+  '📖',
+  '🗺️',
+  '🎓',
+  '💡',
+];
+
 export default function TeacherView({
   session,
   dbState,
@@ -37,21 +49,23 @@ export default function TeacherView({
   onToggleTheme,
   onLogout,
 }) {
+  // واجهة واحدة موحّدة: بطاقة درس جديد قابلة للطي + قائمة الدروس أسفلها
+  const [composerOpen, setComposerOpen] = useState(true);
+  const [lessonSearch, setLessonSearch] = useState('');
+
   const [lessonTitle, setLessonTitle] = useState('');
-  const [uploadType, setUploadType] = useState('text');
   const [rawText, setRawText] = useState('');
-  const [fileName, setFileName] = useState('');
-  const [fileDataUrl, setFileDataUrl] = useState(null);
-  const [fileMimeType, setFileMimeType] = useState('');
   const [imageFilesList, setImageFilesList] = useState([]);
+  const [pdfDataUrl, setPdfDataUrl] = useState(null);
+  const [pdfFileName, setPdfFileName] = useState('');
+  const [questionCount, setQuestionCount] = useState(5);
+
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [expandedLessonId, setExpandedLessonId] = useState(null);
   const [lessonToDelete, setLessonToDelete] = useState(null);
   const [lessonToEdit, setLessonToEdit] = useState(null);
   const [editLesTitle, setEditLesTitle] = useState('');
-  const [editLesType, setEditLesType] = useState('text');
   const [editLesFileName, setEditLesFileName] = useState('');
-  const [editLesImagePreview, setEditLesImagePreview] = useState(null);
   const [editLesImagesList, setEditLesImagesList] = useState([]);
   const [editLesPdfPreview, setEditLesPdfPreview] = useState(null);
   const [editLesRawText, setEditLesRawText] = useState('');
@@ -59,12 +73,13 @@ export default function TeacherView({
   const [editLesError, setEditLesError] = useState('');
   const [successBanner, setSuccessBanner] = useState('');
 
-  // حالات تعديل وإضافة أسئلة للدرس بعد توليد الـ AI
-  const [editingQuestionKey, setEditingQuestionKey] = useState(null); // `${lessonId}_${qIdx}` أو `${lessonId}_new`
+  // تعديل وإضافة أسئلة
+  const [editingQuestionKey, setEditingQuestionKey] = useState(null);
   const [draftQuestionText, setDraftQuestionText] = useState('');
   const [draftOptions, setDraftOptions] = useState(['', '', '', '']);
   const [draftCorrectIndex, setDraftCorrectIndex] = useState(0);
 
+  // التسجيل الصوتي
   const [isRecording, setIsRecording] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
   const [recordError, setRecordError] = useState('');
@@ -87,6 +102,7 @@ export default function TeacherView({
     }
   }, []);
 
+  // إعدادات الأستاذ
   const [isTeacherModalOpen, setIsTeacherModalOpen] = useState(false);
   const [editTeacherName, setEditTeacherName] = useState('');
   const [editTeacherPassword, setEditTeacherPassword] = useState('');
@@ -96,47 +112,15 @@ export default function TeacherView({
   const [teacherProfileError, setTeacherProfileError] = useState('');
 
   const colorThemes = {
-    indigo: {
-      bg: 'from-indigo-500 to-purple-600',
-      shadow: 'shadow-indigo-600/30',
-      swatch: 'bg-indigo-500',
-      label: 'بنفسجي',
-    },
-    emerald: {
-      bg: 'from-emerald-500 to-teal-600',
-      shadow: 'shadow-emerald-600/30',
-      swatch: 'bg-emerald-500',
-      label: 'أخضر',
-    },
-    sky: {
-      bg: 'from-sky-500 to-blue-600',
-      shadow: 'shadow-sky-600/30',
-      swatch: 'bg-sky-500',
-      label: 'أزرق',
-    },
-    amber: {
-      bg: 'from-amber-500 to-orange-600',
-      shadow: 'shadow-amber-600/30',
-      swatch: 'bg-amber-500',
-      label: 'ذهبي',
-    },
-    rose: {
-      bg: 'from-rose-500 to-pink-600',
-      shadow: 'shadow-rose-600/30',
-      swatch: 'bg-rose-500',
-      label: 'أحمر وردي',
-    },
-    pink: {
-      bg: 'from-pink-400 to-fuchsia-500',
-      shadow: 'shadow-pink-500/30',
-      swatch: 'bg-pink-400',
-      label: 'وردي',
-    },
+    indigo: { bg: 'from-indigo-500 to-purple-600', swatch: 'bg-indigo-500' },
+    emerald: { bg: 'from-emerald-500 to-teal-600', swatch: 'bg-emerald-500' },
+    sky: { bg: 'from-sky-500 to-blue-600', swatch: 'bg-sky-500' },
+    amber: { bg: 'from-amber-500 to-orange-600', swatch: 'bg-amber-500' },
+    rose: { bg: 'from-rose-500 to-pink-600', swatch: 'bg-rose-500' },
+    pink: { bg: 'from-pink-400 to-fuchsia-500', swatch: 'bg-pink-400' },
     lightBrown: {
       bg: 'from-[#C89F72] to-[#A67B51]',
-      shadow: 'shadow-amber-800/30',
       swatch: 'bg-[#C89F72]',
-      label: 'بني فاتح',
     },
   };
 
@@ -151,6 +135,15 @@ export default function TeacherView({
     currentSubject?.profileColor || currentSubject?.color || 'emerald';
   const activeColorTheme =
     colorThemes[activeTeacherColor] || colorThemes.emerald;
+
+  const subjectLessons = (dbState.lessons || []).filter(
+    (l) => l.subjectId === session.subjectId
+  );
+  const visibleLessons = lessonSearch.trim()
+    ? subjectLessons.filter((l) =>
+        (l.title || '').toLowerCase().includes(lessonSearch.trim().toLowerCase())
+      )
+    : subjectLessons;
 
   const openTeacherSettings = () => {
     setEditTeacherName(activeTeacherName);
@@ -188,15 +181,9 @@ export default function TeacherView({
       setTeacherProfileError(res.error);
       return;
     }
-    setTeacherProfileMsg('تم حفظ الإعدادات بنجاح! ✅');
-    setTimeout(() => {
-      setIsTeacherModalOpen(false);
-    }, 700);
+    setTeacherProfileMsg('تم الحفظ ✓');
+    setTimeout(() => setIsTeacherModalOpen(false), 600);
   };
-
-  const subjectLessons = (dbState.lessons || []).filter(
-    (l) => l.subjectId === session.subjectId
-  );
 
   const compressImageDataUrl = (file) =>
     new Promise((resolve) => {
@@ -225,8 +212,7 @@ export default function TeacherView({
             const canvas = document.createElement('canvas');
             canvas.width = width;
             canvas.height = height;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, width, height);
+            canvas.getContext('2d').drawImage(img, 0, 0, width, height);
             resolve({
               name: file.name,
               dataUrl: canvas.toDataURL('image/jpeg', 0.75),
@@ -244,40 +230,28 @@ export default function TeacherView({
       reader.readAsDataURL(file);
     });
 
-  const handleFileChange = async (e) => {
+  const handleImagesPick = async (e) => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
-
-    if (uploadType === 'image') {
-      const processed = (
-        await Promise.all(files.map((f) => compressImageDataUrl(f)))
-      ).filter(Boolean);
-      if (processed.length > 0) {
-        setImageFilesList((prev) => {
-          const next = [...prev, ...processed];
-          setFileDataUrl(next[0]?.dataUrl || null);
-          setFileMimeType(next[0]?.mimeType || 'image/jpeg');
-          setFileName(
-            next.length === 1 ? next[0].name : `${next.length} صور مرفقة`
-          );
-          return next;
-        });
-      }
-      e.target.value = '';
-      return;
+    const processed = (
+      await Promise.all(files.map((f) => compressImageDataUrl(f)))
+    ).filter(Boolean);
+    if (processed.length > 0) {
+      setImageFilesList((prev) => [...prev, ...processed]);
     }
+    e.target.value = '';
+  };
 
-    const file = files[0];
-    setFileName(file.name);
-    const mime = file.type || 'application/octet-stream';
-    setFileMimeType(mime);
-
+  const handlePdfPick = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPdfFileName(file.name);
     const reader = new FileReader();
     reader.onload = () => {
-      const resultStr = reader.result;
-      setFileDataUrl(resultStr);
+      if (typeof reader.result === 'string') setPdfDataUrl(reader.result);
     };
     reader.readAsDataURL(file);
+    e.target.value = '';
   };
 
   const handleAudioFileChange = (e) => {
@@ -286,21 +260,22 @@ export default function TeacherView({
     setTeacherAudioName(file.name);
     setTeacherAudioMimeType(file.type || 'audio/webm');
     const reader = new FileReader();
-    reader.onload = () => {
-      setTeacherAudioDataUrl(reader.result);
-    };
+    reader.onload = () => setTeacherAudioDataUrl(reader.result);
     reader.readAsDataURL(file);
+    e.target.value = '';
   };
 
   const startVoiceRecording = async () => {
     setRecordError('');
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        setRecordError('المتصفح لا يدعم التسجيل الصوتي المباشر، يمكنك اختيار ملف صوتي.');
+        setRecordError('المتصفح لا يدعم التسجيل، اختر ملفاً صوتياً.');
         return;
       }
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const preferredMime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+      const preferredMime = MediaRecorder.isTypeSupported(
+        'audio/webm;codecs=opus'
+      )
         ? 'audio/webm;codecs=opus'
         : MediaRecorder.isTypeSupported('audio/mp4')
         ? 'audio/mp4'
@@ -314,9 +289,7 @@ export default function TeacherView({
 
       audioChunksRef.current = [];
       recorder.ondataavailable = (ev) => {
-        if (ev.data && ev.data.size > 0) {
-          audioChunksRef.current.push(ev.data);
-        }
+        if (ev.data && ev.data.size > 0) audioChunksRef.current.push(ev.data);
       };
 
       recorder.onstop = () => {
@@ -326,7 +299,7 @@ export default function TeacherView({
         reader.onloadend = () => {
           setTeacherAudioDataUrl(reader.result);
           setTeacherAudioMimeType(cleanMime);
-          setTeacherAudioName(`توجيه_صوتي_${new Date().toLocaleTimeString('ar-IQ')}.webm`);
+          setTeacherAudioName('تسجيل صوتي');
         };
         reader.readAsDataURL(blob);
         stream.getTracks().forEach((t) => t.stop());
@@ -337,11 +310,12 @@ export default function TeacherView({
       setIsRecording(true);
       setRecordSeconds(0);
       if (recordTimerRef.current) clearInterval(recordTimerRef.current);
-      recordTimerRef.current = setInterval(() => {
-        setRecordSeconds((s) => s + 1);
-      }, 1000);
-    } catch (err) {
-      setRecordError('تعذر الوصول للمايكروفون! تأكد من منح صلاحية المايكروفون.');
+      recordTimerRef.current = setInterval(
+        () => setRecordSeconds((s) => s + 1),
+        1000
+      );
+    } catch {
+      setRecordError('تعذر الوصول للمايكروفون.');
     }
   };
 
@@ -359,14 +333,6 @@ export default function TeacherView({
     setIsRecording(false);
   };
 
-  const handleFillSampleLesson = () => {
-    setLessonTitle('المجموعة الشمسية وكواكبها السيّارة 🪐');
-    setUploadType('text');
-    setRawText(
-      'تتكون المجموعة الشمسية من نجم واحد عظيم هو الشمس، وتدور حولها ثمانية كواكب في مدارات محددة بفعل جاذبية الشمس. أقرب الكواكب إلى الشمس هو عطارد، ويليه الزهرة، ثم كوكبنا الأرض (الكوكب المائي الوحيد الذي توجد عليه حياة)، ثم المريخ (الكوكب الأحمر). أما أكبر كواكب المجموعة الشمسية حجماً فهو كوكب المشتري العملاق.'
-    );
-  };
-
   const openEditLessonModal = (les) => {
     if (!les) return;
     setLessonToEdit(les);
@@ -377,114 +343,100 @@ export default function TeacherView({
         : les.imagePreview
         ? [les.imagePreview]
         : [];
-    const initialType =
-      existingImgs.length > 0
-        ? 'image'
-        : les.pdfPreview
-        ? 'pdf'
-        : les.fileType || 'text';
-    setEditLesType(initialType);
-    setEditLesFileName(les.fileName || '');
-    setEditLesImagePreview(existingImgs[0] || null);
     setEditLesImagesList(existingImgs);
     setEditLesPdfPreview(les.pdfPreview || null);
+    setEditLesFileName(les.fileName || '');
     setEditLesRawText(les.rawText || '');
     setEditLesAiSummary(les.aiSummary || '');
     setEditLesError('');
   };
 
-  const handleEditLessonFileChange = async (e) => {
+  const handleEditImagesPick = async (e) => {
     const files = Array.from(e.target.files || []);
-    if (files.length === 0) return;
-
-    if (editLesType === 'image') {
-      const processed = (
-        await Promise.all(files.map((f) => compressImageDataUrl(f)))
-      ).filter(Boolean);
-      if (processed.length > 0) {
-        const newUrls = processed.map((p) => p.dataUrl);
-        setEditLesImagesList((prev) => {
-          const next = [...prev, ...newUrls];
-          setEditLesImagePreview(next[0] || null);
-          setEditLesFileName(
-            next.length === 1
-              ? processed[0].name
-              : `${next.length} صور مرفقة`
-          );
-          return next;
-        });
-        setEditLesPdfPreview(null);
-      }
-      e.target.value = '';
-      return;
+    if (!files.length) return;
+    const processed = (
+      await Promise.all(files.map((f) => compressImageDataUrl(f)))
+    ).filter(Boolean);
+    if (processed.length > 0) {
+      setEditLesImagesList((prev) => [
+        ...prev,
+        ...processed.map((p) => p.dataUrl),
+      ]);
     }
+    e.target.value = '';
+  };
 
-    const file = files[0];
+  const handleEditPdfPick = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
     setEditLesFileName(file.name);
     const reader = new FileReader();
     reader.onload = () => {
-      const resultStr = reader.result;
-      if (typeof resultStr !== 'string') return;
-      setEditLesPdfPreview(resultStr);
-      setEditLesImagePreview(null);
-      setEditLesImagesList([]);
+      if (typeof reader.result === 'string')
+        setEditLesPdfPreview(reader.result);
     };
     reader.readAsDataURL(file);
+    e.target.value = '';
   };
 
   const handleSaveEditedLesson = (e) => {
     e.preventDefault();
     if (!lessonToEdit) return;
     setEditLesError('');
-
     const cleanTitle = editLesTitle.trim();
     if (!cleanTitle) {
-      setEditLesError('يرجى إدخال عنوان الدرس!');
+      setEditLesError('أدخل عنوان الدرس.');
       return;
     }
-
+    const resolvedType = editLesPdfPreview
+      ? 'pdf'
+      : editLesImagesList.length > 0
+      ? 'image'
+      : 'text';
     const res = updateLessonDetails(lessonToEdit.id, {
       title: cleanTitle,
-      fileType: editLesType,
+      fileType: resolvedType,
       fileName: editLesFileName,
       rawText: editLesRawText,
-      imagePreview:
-        editLesType === 'image' ? editLesImagesList[0] || null : null,
-      imagePreviews: editLesType === 'image' ? editLesImagesList : [],
-      pdfPreview: editLesType === 'pdf' ? editLesPdfPreview : null,
+      imagePreview: editLesImagesList[0] || null,
+      imagePreviews: editLesImagesList,
+      pdfPreview: editLesPdfPreview,
       aiSummary:
         editLesAiSummary.trim() ||
         editLesRawText.trim() ||
         lessonToEdit.aiSummary,
     });
-
     if (res.error) {
       setEditLesError(res.error);
       return;
     }
-
     setLessonToEdit(null);
-    setSuccessBanner(`تم تعديل درس "${cleanTitle}" وحفظ التغييرات بنجاح! ✅`);
+    setSuccessBanner('تم تحديث الدرس ✓');
+    setTimeout(() => setSuccessBanner(''), 2500);
   };
 
-  const openOrDownloadTeacherMedia = (dataUrl, type, title, fileName, mode = 'open') => {
+  const openOrDownloadTeacherMedia = (
+    dataUrl,
+    type,
+    title,
+    fileName,
+    mode = 'open'
+  ) => {
     try {
       if (!dataUrl || typeof dataUrl !== 'string') return;
       let targetUrl = dataUrl;
       if (dataUrl.startsWith('data:')) {
-        const parts = dataUrl.split(',');
-        const meta = parts[0] || '';
-        const base64 = parts[1] || '';
+        const [meta = '', base64 = ''] = dataUrl.split(',');
         const mimeMatch = meta.match(/data:([^;]+)/);
         const mimeType =
-          mimeMatch?.[1] || (type === 'pdf' ? 'application/pdf' : 'image/jpeg');
+          mimeMatch?.[1] ||
+          (type === 'pdf' ? 'application/pdf' : 'image/jpeg');
         const binaryStr = window.atob(base64);
         const bytes = new Uint8Array(binaryStr.length);
         for (let i = 0; i < binaryStr.length; i++) {
           bytes[i] = binaryStr.charCodeAt(i);
         }
-        const blob = new Blob([bytes], { type: mimeType });
-        targetUrl = URL.createObjectURL(blob);
+        targetUrl = URL.createObjectURL(new Blob([bytes], { type: mimeType }));
       }
       if (mode === 'download') {
         const ext = type === 'pdf' ? 'pdf' : 'jpg';
@@ -493,7 +445,7 @@ export default function TeacherView({
         link.download =
           fileName && fileName.includes('.')
             ? fileName
-            : `${title || 'مادة_الدرس'}.${ext}`;
+            : `${title || 'درس'}.${ext}`;
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
@@ -508,92 +460,70 @@ export default function TeacherView({
   const handlePublishLesson = async (e) => {
     e.preventDefault();
     if (!lessonTitle.trim()) return;
-    const activeImageUrls =
-      uploadType === 'image'
-        ? imageFilesList.map((item) => item.dataUrl).filter(Boolean)
-        : [];
+    const activeImageUrls = imageFilesList
+      .map((item) => item.dataUrl)
+      .filter(Boolean);
     if (
       !rawText.trim() &&
-      !fileDataUrl &&
       activeImageUrls.length === 0 &&
+      !pdfDataUrl &&
       !teacherAudioDataUrl
     ) {
       return;
     }
 
+    const resolvedType = pdfDataUrl
+      ? 'pdf'
+      : activeImageUrls.length > 0
+      ? 'image'
+      : 'text';
+
     setIsAnalyzing(true);
     setSuccessBanner('');
-
     try {
       const aiData = await analyzeLessonWithAI({
-        title: lessonTitle,
+        title: lessonTitle.trim(),
         subjectName: session.subjectName,
         stageName: session.stageName,
-        rawText,
-        fileDataUrl: activeImageUrls[0] || fileDataUrl,
-        fileMimeType,
+        rawText: rawText.trim(),
+        fileDataUrl: resolvedType === 'pdf' ? pdfDataUrl : activeImageUrls[0] || null,
+        fileMimeType: resolvedType === 'pdf' ? 'application/pdf' : 'image/jpeg',
         imageDataUrls: activeImageUrls,
         teacherAudioDataUrl,
         teacherAudioMimeType,
+        questionCount,
       });
-
-      const isPdfFile =
-        uploadType === 'pdf' ||
-        fileMimeType.includes('pdf') ||
-        (typeof fileDataUrl === 'string' &&
-          fileDataUrl.startsWith('data:application/pdf'));
-      const isImageFile =
-        !isPdfFile &&
-        (activeImageUrls.length > 0 ||
-          (Boolean(fileDataUrl) &&
-            (uploadType === 'image' ||
-              fileMimeType.startsWith('image/') ||
-              (typeof fileDataUrl === 'string' &&
-                fileDataUrl.startsWith('data:image/')))));
-
-      const finalImages = isImageFile
-        ? activeImageUrls.length > 0
-          ? activeImageUrls
-          : fileDataUrl
-          ? [fileDataUrl]
-          : []
-        : [];
 
       const created = addSmartLesson({
         schoolId: session.schoolId,
         stageId: session.stageId,
         subjectId: session.subjectId,
         subjectName: session.subjectName,
-        title: lessonTitle,
-        fileType: isPdfFile ? 'pdf' : isImageFile ? 'image' : uploadType,
+        title: lessonTitle.trim(),
+        fileType: resolvedType,
         fileName:
-          fileName ||
-          (finalImages.length > 1
-            ? `${finalImages.length} صور مرفقة`
-            : uploadType === 'text'
-            ? 'نص مباشر'
-            : 'ملف مرفق'),
-        rawText,
-        imagePreview: finalImages[0] || null,
-        imagePreviews: finalImages,
-        pdfPreview: isPdfFile ? fileDataUrl : null,
+          pdfFileName ||
+          (activeImageUrls.length > 0 ? `${activeImageUrls.length} صور` : ''),
+        rawText: rawText.trim(),
+        imagePreview: activeImageUrls[0] || null,
+        imagePreviews: activeImageUrls,
+        pdfPreview: pdfDataUrl || null,
         audioPreview: teacherAudioDataUrl || null,
-        audioName: teacherAudioName || 'التسجيل الصوتي للمعلم',
+        audioName: teacherAudioName || 'تسجيل صوتي',
         aiData,
       });
 
       setLessonTitle('');
       setRawText('');
-      setFileName('');
-      setFileDataUrl(null);
       setImageFilesList([]);
+      setPdfDataUrl(null);
+      setPdfFileName('');
       setTeacherAudioDataUrl(null);
       setTeacherAudioMimeType('');
       setTeacherAudioName('');
       setExpandedLessonId(created.id);
-      setSuccessBanner(
-        'تم تحليل الدرس وتوجيهاتك بالذكاء الاصطناعي وتوليد الملخص والأسئلة ونشره للطلاب بنجاح! ✨'
-      );
+      setSuccessBanner('تم نشر الدرس ✓');
+      setTimeout(() => setSuccessBanner(''), 3000);
     } finally {
       setIsAnalyzing(false);
     }
@@ -601,35 +531,33 @@ export default function TeacherView({
 
   return (
     <div className="flex flex-col h-full w-full overflow-hidden bg-slate-950 text-white relative">
-      {/* نافذة تأكيد حذف الدرس */}
+      {/* تأكيد حذف الدرس */}
       {lessonToDelete && (
         <div
           onClick={() => setLessonToDelete(null)}
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-slate-900 border border-rose-500/40 rounded-3xl max-w-xs w-full p-5 text-center text-white space-y-4 shadow-2xl"
+            className="bg-slate-900 border border-slate-700 rounded-3xl max-w-xs w-full p-5 text-center space-y-4 shadow-2xl"
           >
-            <div className="w-12 h-12 rounded-2xl bg-rose-500/20 text-rose-400 flex items-center justify-center mx-auto">
-              <Trash2 className="w-6 h-6" />
+            <div className="w-11 h-11 rounded-2xl bg-rose-500/15 text-rose-400 flex items-center justify-center mx-auto">
+              <Trash2 className="w-5 h-5" />
             </div>
             <div className="space-y-1">
-              <h3 className="text-sm font-black text-white">
-                هل تريد حقاً حذف هذا الدرس؟
-              </h3>
-              <p className="text-xs text-slate-300 font-bold">
-                "{lessonToDelete.title}"
+              <h3 className="text-sm font-black text-white">حذف الدرس؟</h3>
+              <p className="text-xs text-slate-400 font-bold">
+                {lessonToDelete.title}
               </p>
             </div>
-            <div className="grid grid-cols-2 gap-2.5 pt-1">
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => {
                   deleteLesson(lessonToDelete.id);
                   setLessonToDelete(null);
                 }}
-                className="bg-rose-600 hover:bg-rose-500 text-white py-2.5 rounded-xl text-xs font-black cursor-pointer transition shadow-lg shadow-rose-600/30"
+                className="btn-3d-rose text-white py-2.5 rounded-xl text-xs font-black cursor-pointer"
               >
                 حذف
               </button>
@@ -645,21 +573,18 @@ export default function TeacherView({
         </div>
       )}
 
-      {/* نافذة تعديل الدرس (العنوان، الصورة أو ملف PDF، والشرح) */}
+      {/* تعديل الدرس */}
       {lessonToEdit && (
         <div
           onClick={() => setLessonToEdit(null)}
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-slate-900 border border-indigo-500/40 rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto custom-scroll p-5 text-white space-y-4 shadow-2xl"
+            className="bg-slate-900 border border-slate-700 rounded-3xl max-w-md w-full max-h-[88vh] overflow-y-auto custom-scroll p-5 space-y-3.5 shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div className="flex items-center gap-2">
-                <Pencil className="w-4 h-4 text-indigo-400" />
-                <h2 className="text-sm font-black">تعديل الدرس</h2>
-              </div>
+              <h2 className="text-sm font-black text-white">تعديل الدرس</h2>
               <button
                 type="button"
                 onClick={() => setLessonToEdit(null)}
@@ -670,225 +595,110 @@ export default function TeacherView({
             </div>
 
             {editLesError && (
-              <div className="bg-rose-500/15 border border-rose-500/40 text-rose-200 text-xs font-bold p-3 rounded-xl">
-                ⚠️ {editLesError}
+              <div className="bg-rose-500/15 text-rose-300 text-xs font-bold p-2.5 rounded-xl">
+                {editLesError}
               </div>
             )}
 
-            <form onSubmit={handleSaveEditedLesson} className="space-y-3.5">
-              {/* 1. تعديل عنوان الدرس */}
-              <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1">
-                  عنوان الدرس
+            <form onSubmit={handleSaveEditedLesson} className="space-y-3">
+              <input
+                type="text"
+                required
+                value={editLesTitle}
+                onChange={(e) => setEditLesTitle(e.target.value)}
+                placeholder="العنوان"
+                className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
+              />
+
+              <div className="flex items-center gap-2">
+                <label className="flex-1 py-2 px-3 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition">
+                  <ImageIcon className="w-3.5 h-3.5" />
+                  <span>+ صور</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={handleEditImagesPick}
+                    className="hidden"
+                  />
                 </label>
-                <input
-                  type="text"
-                  required
-                  value={editLesTitle}
-                  onChange={(e) => setEditLesTitle(e.target.value)}
-                  placeholder="عنوان الدرس..."
-                  className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
-                />
+                <label className="flex-1 py-2 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition">
+                  <FileUp className="w-3.5 h-3.5" />
+                  <span>{editLesPdfPreview ? 'تغيير PDF' : '+ PDF'}</span>
+                  <input
+                    type="file"
+                    accept="application/pdf"
+                    onChange={handleEditPdfPick}
+                    className="hidden"
+                  />
+                </label>
               </div>
 
-              {/* 2. نوع المادة المرفقة (نص / صورة / ملف PDF) */}
-              <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1.5">
-                  مادة الدرس (نص / صورة / ملف PDF):
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setEditLesType('text')}
-                    className={`py-2 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border cursor-pointer transition ${
-                      editLesType === 'text'
-                        ? 'bg-emerald-600/20 border-emerald-500 text-emerald-300'
-                        : 'bg-slate-950 border-slate-800 text-slate-400'
-                    }`}
-                  >
-                    <FileText className="w-3.5 h-3.5" />
-                    <span>نص</span>
-                  </button>
+              {editLesImagesList.length > 0 && (
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {editLesImagesList.map((imgUrl, idx) => (
+                    <div key={idx} className="relative shrink-0">
+                      <img
+                        src={imgUrl}
+                        alt={`صورة ${idx + 1}`}
+                        className="w-16 h-16 rounded-xl object-cover border border-slate-800"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditLesImagesList((prev) =>
+                            prev.filter((_, i) => i !== idx)
+                          )
+                        }
+                        className="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center cursor-pointer"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
 
+              {editLesPdfPreview && (
+                <div className="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs">
+                  <span className="truncate text-amber-300 font-bold">
+                    📄 {editLesFileName || 'ملف.pdf'}
+                  </span>
                   <button
                     type="button"
-                    onClick={() => setEditLesType('image')}
-                    className={`py-2 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border cursor-pointer transition ${
-                      editLesType === 'image'
-                        ? 'bg-indigo-600/20 border-indigo-500 text-indigo-300'
-                        : 'bg-slate-950 border-slate-800 text-slate-400'
-                    }`}
+                    onClick={() => {
+                      setEditLesPdfPreview(null);
+                      setEditLesFileName('');
+                    }}
+                    className="text-rose-400 cursor-pointer"
                   >
-                    <ImageIcon className="w-3.5 h-3.5" />
-                    <span>صورة</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setEditLesType('pdf')}
-                    className={`py-2 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border cursor-pointer transition ${
-                      editLesType === 'pdf'
-                        ? 'bg-amber-600/20 border-amber-500 text-amber-300'
-                        : 'bg-slate-950 border-slate-800 text-slate-400'
-                    }`}
-                  >
-                    <FileUp className="w-3.5 h-3.5" />
-                    <span>ملف PDF</span>
+                    <X className="w-4 h-4" />
                   </button>
                 </div>
+              )}
 
-                {editLesType === 'image' && (
-                  <div className="mt-2.5 bg-slate-950 border border-slate-800 rounded-2xl p-3 space-y-2.5 text-center">
-                    {editLesImagesList.length > 0 ? (
-                      <div className="space-y-2">
-                        <div className="grid grid-cols-2 gap-2">
-                          {editLesImagesList.map((imgUrl, idx) => (
-                            <div
-                              key={idx}
-                              className="relative bg-slate-900 border border-slate-800 rounded-xl p-1.5"
-                            >
-                              <span className="absolute top-2 right-2 bg-slate-950/85 text-indigo-300 text-[10px] font-black px-1.5 py-0.5 rounded-md">
-                                صورة {idx + 1}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditLesImagesList((prev) => {
-                                    const next = prev.filter((_, i) => i !== idx);
-                                    setEditLesImagePreview(next[0] || null);
-                                    return next;
-                                  });
-                                }}
-                                className="absolute top-2 left-2 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center cursor-pointer shadow"
-                                title="حذف هذه الصورة"
-                              >
-                                ✖
-                              </button>
-                              <img
-                                src={imgUrl}
-                                alt={`صورة ${idx + 1}`}
-                                className="h-28 w-full rounded-lg object-contain"
-                              />
-                            </div>
-                          ))}
-                        </div>
-                        <p className="text-[11px] text-emerald-400 font-bold">
-                          ✅ عدد الصور المرفقة: {editLesImagesList.length}
-                        </p>
-                      </div>
-                    ) : (
-                      <p className="text-xs text-slate-400">
-                        لا توجد صور مرفوعة حالياً لهذا الدرس
-                      </p>
-                    )}
+              <textarea
+                rows={3}
+                value={editLesAiSummary}
+                onChange={(e) => setEditLesAiSummary(e.target.value)}
+                placeholder="الملخص..."
+                className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-xl p-3 text-xs text-white outline-none resize-none"
+              />
 
-                    <div className="flex items-center justify-center gap-2">
-                      <label className="bg-indigo-600/25 hover:bg-indigo-600/35 border border-indigo-500/50 text-indigo-200 px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer transition">
-                        <span>
-                          {editLesImagesList.length > 0
-                            ? '+ إضافة صورة أخرى 🖼️'
-                            : 'رفع صور الدرس 🖼️'}
-                        </span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          multiple
-                          onChange={handleEditLessonFileChange}
-                          className="hidden"
-                        />
-                      </label>
-                      {editLesImagesList.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditLesImagesList([]);
-                            setEditLesImagePreview(null);
-                            setEditLesFileName('');
-                          }}
-                          className="bg-rose-950 hover:bg-rose-900 border border-rose-700/50 text-rose-300 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer"
-                        >
-                          حذف الكل
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                )}
+              <textarea
+                rows={3}
+                value={editLesRawText}
+                onChange={(e) => setEditLesRawText(e.target.value)}
+                placeholder="النص..."
+                className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl p-3 text-xs text-white outline-none resize-none"
+              />
 
-                {editLesType === 'pdf' && (
-                  <div className="mt-2.5 bg-slate-950 border border-slate-800 rounded-2xl p-3 space-y-2.5 text-center">
-                    {editLesPdfPreview ? (
-                      <p className="text-xs text-amber-300 font-bold truncate">
-                        📄 الملف الحالي: {editLesFileName || 'ملف_الدرس.pdf'}
-                      </p>
-                    ) : (
-                      <p className="text-xs text-slate-400">
-                        لا يوجد ملف PDF مرفوع حالياً لهذا الدرس
-                      </p>
-                    )}
-
-                    <div className="flex items-center justify-center gap-2">
-                      <label className="bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-200 px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer transition">
-                        <span>
-                          {editLesPdfPreview ? 'تغيير ملف PDF 📄' : 'رفع ملف PDF 📄'}
-                        </span>
-                        <input
-                          type="file"
-                          accept="application/pdf"
-                          onChange={handleEditLessonFileChange}
-                          className="hidden"
-                        />
-                      </label>
-                      {editLesPdfPreview && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditLesPdfPreview(null);
-                            setEditLesFileName('');
-                          }}
-                          className="bg-rose-950 hover:bg-rose-900 border border-rose-700/50 text-rose-300 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer"
-                        >
-                          حذف الـ PDF
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* 3. تعديل الشرح المبسط الذي يظهر للطالب */}
-              <div>
-                <label className="block text-xs font-bold text-indigo-300 mb-1">
-                  الشرح المبسط للطالب:
-                </label>
-                <textarea
-                  rows={4}
-                  value={editLesAiSummary}
-                  onChange={(e) => setEditLesAiSummary(e.target.value)}
-                  placeholder="اكتب أو عدّل شرح الدرس الذي يظهر للطالب..."
-                  className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-xl p-3 text-xs text-white outline-none resize-none leading-relaxed"
-                />
-              </div>
-
-              {/* 4. تعديل نص الدرس الأساسي */}
-              <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1">
-                  نص وشرح المادة الأساسي (اختياري):
-                </label>
-                <textarea
-                  rows={3}
-                  value={editLesRawText}
-                  onChange={(e) => setEditLesRawText(e.target.value)}
-                  placeholder="النص التفصيلي للدرس..."
-                  className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl p-3 text-xs text-white outline-none resize-none leading-relaxed"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5 pt-1">
+              <div className="grid grid-cols-2 gap-2 pt-1">
                 <button
                   type="submit"
                   className="btn-3d-emerald py-2.5 rounded-xl text-xs font-black text-white cursor-pointer"
                 >
-                  حفظ التعديلات ✅
+                  حفظ
                 </button>
                 <button
                   type="button"
@@ -903,21 +713,18 @@ export default function TeacherView({
         </div>
       )}
 
-      {/* نافذة إعدادات المعلم */}
+      {/* إعدادات المعلم */}
       {isTeacherModalOpen && (
         <div
           onClick={() => setIsTeacherModalOpen(false)}
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-slate-900 border border-slate-700 rounded-3xl max-w-sm w-full p-5 text-white space-y-4 shadow-2xl"
+            className="bg-slate-900 border border-slate-700 rounded-3xl max-w-sm w-full p-5 space-y-4 shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div className="flex items-center gap-2">
-                <Settings className="w-5 h-5 text-indigo-400" />
-                <h2 className="text-sm font-black">الإعدادات</h2>
-              </div>
+              <h2 className="text-sm font-black text-white">الإعدادات</h2>
               <button
                 type="button"
                 onClick={() => setIsTeacherModalOpen(false)}
@@ -928,30 +735,27 @@ export default function TeacherView({
             </div>
 
             {teacherProfileMsg && (
-              <div className="bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 text-xs font-bold p-3 rounded-xl flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>{teacherProfileMsg}</span>
-              </div>
+              <p className="text-xs font-bold text-emerald-400 text-center">
+                {teacherProfileMsg}
+              </p>
             )}
-
             {teacherProfileError && (
-              <div className="bg-rose-500/15 border border-rose-500/40 text-rose-200 text-xs font-bold p-3 rounded-xl">
-                ⚠️ {teacherProfileError}
-              </div>
+              <p className="text-xs font-bold text-rose-400 text-center">
+                {teacherProfileError}
+              </p>
             )}
 
-            <form onSubmit={handleSaveTeacherProfile} className="space-y-3.5">
-              {/* 1. تغيير الصورة أو اختيار شكل + لون الإطار */}
+            <form onSubmit={handleSaveTeacherProfile} className="space-y-3">
               <div className="flex flex-col items-center gap-2">
                 <div
-                  className={`w-20 h-20 rounded-3xl bg-gradient-to-tr ${
+                  className={`w-16 h-16 rounded-2xl bg-gradient-to-tr ${
                     colorThemes[editTeacherColor]?.bg || colorThemes.emerald.bg
-                  } flex items-center justify-center text-3xl shadow-lg overflow-hidden border-2 border-white/20`}
+                  } flex items-center justify-center text-2xl overflow-hidden shadow`}
                 >
                   {editTeacherIcon?.startsWith('data:image') ? (
                     <img
                       src={editTeacherIcon}
-                      alt="صورة المعلم"
+                      alt=""
                       className="w-full h-full object-cover"
                     />
                   ) : (
@@ -959,9 +763,9 @@ export default function TeacherView({
                   )}
                 </div>
 
-                <label className="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-indigo-300 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition">
+                <label className="bg-slate-800 hover:bg-slate-700 text-indigo-300 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition">
                   <Camera className="w-3.5 h-3.5" />
-                  <span>تغيير صورتك من الجهاز</span>
+                  <span>صورة</span>
                   <input
                     type="file"
                     accept="image/*"
@@ -970,31 +774,16 @@ export default function TeacherView({
                   />
                 </label>
 
-                <div className="flex flex-wrap justify-center gap-1.5 pt-1">
-                  {[
-                    '👨‍🏫',
-                    '👩‍🏫',
-                    '🔬',
-                    '📐',
-                    '🌍',
-                    '🕌',
-                    '📖',
-                    '🗺️',
-                    '🧪',
-                    '🔭',
-                    '🎓',
-                    '✒️',
-                    '🧠',
-                    '💡',
-                  ].map((emo) => (
+                <div className="flex flex-wrap justify-center gap-1.5">
+                  {TEACHER_AVATARS.map((emo) => (
                     <button
                       type="button"
                       key={emo}
                       onClick={() => setEditTeacherIcon(emo)}
                       className={`w-8 h-8 rounded-xl text-sm flex items-center justify-center cursor-pointer border transition ${
                         editTeacherIcon === emo
-                          ? 'bg-indigo-600/30 border-indigo-400 scale-105'
-                          : 'bg-slate-950 border-slate-800 hover:bg-slate-800'
+                          ? 'bg-indigo-600/25 border-indigo-400'
+                          : 'bg-slate-950 border-slate-800'
                       }`}
                     >
                       {emo}
@@ -1002,76 +791,59 @@ export default function TeacherView({
                   ))}
                 </div>
 
-                {/* اختيار لون الإطار / الخلفية */}
-                <div className="w-full bg-slate-950/90 border border-slate-800 rounded-2xl p-3 flex items-center justify-between gap-2 mt-1">
-                  <span className="text-xs font-black text-slate-300 flex items-center gap-1.5">
-                    <span>تغيير اللون:</span>
-                  </span>
-                  <div className="flex items-center gap-2">
-                    {Object.entries(colorThemes).map(([key, theme]) => (
-                      <button
-                        type="button"
-                        key={key}
-                        onClick={() => setEditTeacherColor(key)}
-                        title={theme.label}
-                        className={`w-7 h-7 rounded-full ${theme.swatch} cursor-pointer transition-all ${
-                          editTeacherColor === key
-                            ? 'ring-2 ring-white scale-110 shadow-lg'
-                            : 'opacity-70 hover:opacity-100'
-                        }`}
-                      />
-                    ))}
-                  </div>
+                <div className="flex items-center gap-2 pt-1">
+                  {Object.entries(colorThemes).map(([key, th]) => (
+                    <button
+                      type="button"
+                      key={key}
+                      onClick={() => setEditTeacherColor(key)}
+                      className={`w-6 h-6 rounded-full ${th.swatch} cursor-pointer transition ${
+                        editTeacherColor === key
+                          ? 'ring-2 ring-white scale-110'
+                          : 'opacity-70'
+                      }`}
+                    />
+                  ))}
                 </div>
               </div>
 
-              {/* 2. الاسم */}
-              <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1">
-                  الاسم
-                </label>
-                <input
-                  type="text"
-                  value={editTeacherName}
-                  onChange={(e) => setEditTeacherName(e.target.value)}
-                  placeholder="اكتب اسمك الكامل"
-                  className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-xl px-3.5 py-2 text-xs text-white outline-none"
-                />
-              </div>
+              <input
+                type="text"
+                value={editTeacherName}
+                onChange={(e) => setEditTeacherName(e.target.value)}
+                placeholder="الاسم"
+                className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
+              />
 
-              {/* 3. كلمة السر (الرمز السري) */}
-              <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1">
-                  كلمة السر (الرمز السري)
-                </label>
-                <input
-                  type="text"
-                  value={editTeacherPassword}
-                  onChange={(e) => setEditTeacherPassword(e.target.value)}
-                  placeholder="اكتب كلمة السر الجديدة"
-                  className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-xl px-3.5 py-2 text-xs text-white outline-none"
-                />
-              </div>
+              <input
+                type="text"
+                value={editTeacherPassword}
+                onChange={(e) => setEditTeacherPassword(e.target.value)}
+                placeholder="الرمز"
+                className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
+              />
 
               <button
                 type="submit"
-                className="w-full btn-3d-indigo py-3 rounded-xl text-xs font-black text-white cursor-pointer"
+                className="w-full btn-3d-indigo py-2.5 rounded-xl text-xs font-black text-white cursor-pointer"
               >
-                حفظ التغييرات ✅
+                حفظ
               </button>
             </form>
           </div>
         </div>
       )}
 
-      {/* الهيدر الخاص بأستاذ المادة */}
-      <div className="bg-gradient-to-l from-emerald-600/25 via-slate-900 to-slate-900 border-b border-slate-800 p-4 shrink-0 flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={openTeacherSettings}
-            title="الإعدادات"
-            className={`w-11 h-11 rounded-2xl bg-gradient-to-tr ${activeColorTheme.bg} text-white flex items-center justify-center text-xl shadow-lg ${activeColorTheme.shadow} overflow-hidden cursor-pointer hover:scale-105 transition`}
+      {/* هيدر كلاسيكي موحد */}
+      <div className="bg-slate-900 border-b border-slate-800 px-4 py-3 shrink-0 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={openTeacherSettings}
+          className="flex items-center gap-2.5 text-right min-w-0 cursor-pointer"
+          title="الإعدادات"
+        >
+          <div
+            className={`w-9 h-9 rounded-xl bg-gradient-to-tr ${activeColorTheme.bg} text-white flex items-center justify-center text-lg overflow-hidden shrink-0 shadow-sm`}
           >
             {activeTeacherIcon?.startsWith('data:image') ? (
               <img
@@ -1082,27 +854,24 @@ export default function TeacherView({
             ) : (
               <span>{activeTeacherIcon}</span>
             )}
-          </button>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <h1 className="text-sm font-black text-white">{session.subjectName}</h1>
-              <span className="text-[10px] font-bold text-slate-300 bg-slate-800/80 px-2 py-0.5 rounded-full">
-                {activeTeacherName}
-              </span>
-            </div>
-            <p className="text-[11px] text-emerald-300 font-bold">
-              {session.schoolName} • {session.stageName}
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-sm font-black text-white truncate">
+              {session.subjectName}
+            </h1>
+            <p className="text-[11px] text-slate-400 font-semibold truncate">
+              {activeTeacherName} • {session.stageName}
             </p>
           </div>
-        </div>
+        </button>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 shrink-0">
           {onToggleTheme && (
             <button
               type="button"
               onClick={onToggleTheme}
               className="p-2 bg-slate-800 hover:bg-slate-700 rounded-xl cursor-pointer transition"
-              title="تبديل الوضع النهاري / الليلي"
+              title="المظهر"
             >
               {theme === 'light' ? (
                 <Moon className="w-4 h-4 text-indigo-600" />
@@ -1112,751 +881,672 @@ export default function TeacherView({
             </button>
           )}
           <button
+            type="button"
             onClick={onLogout}
-            className="bg-slate-800 hover:bg-rose-950 hover:text-rose-300 text-slate-300 border border-slate-700 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition"
+            className="p-2 bg-rose-950/70 hover:bg-rose-900 text-rose-300 rounded-xl cursor-pointer transition"
+            title="خروج"
           >
-            <LogOut className="w-3.5 h-3.5" />
-            <span>خروج</span>
+            <LogOut className="w-4 h-4" />
           </button>
         </div>
       </div>
 
-      <div className="p-4 space-y-5 flex-1 min-h-0 overflow-y-auto custom-scroll">
-        <form
-          onSubmit={handlePublishLesson}
-          className="bg-slate-900 border border-emerald-500/30 rounded-3xl p-4 space-y-3.5 shadow-xl"
-        >
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-black text-white flex items-center gap-1.5">
-              <Upload className="w-4 h-4 text-emerald-400" />
-              <span>رفع درس جديد</span>
-            </h2>
-          </div>
+      {/* واجهة واحدة موحدة: إنشاء درس ديناميكي + الدروس المنشورة معاً */}
+      <div className="p-4 space-y-4 flex-1 min-h-0 overflow-y-auto custom-scroll">
+        {/* 1. بطاقة درس جديد */}
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+          <button
+            type="button"
+            onClick={() => setComposerOpen((prev) => !prev)}
+            className="w-full flex items-center justify-between cursor-pointer"
+          >
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-emerald-400" />
+              <h2 className="text-xs font-black text-white">درس جديد</h2>
+            </div>
+            <span className="w-7 h-7 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-center text-slate-400">
+              {composerOpen ? (
+                <ChevronUp className="w-4 h-4" />
+              ) : (
+                <Plus className="w-4 h-4 text-emerald-400" />
+              )}
+            </span>
+          </button>
 
           {successBanner && (
-            <div className="bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 text-xs font-bold p-3 rounded-2xl flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <div className="bg-emerald-500/15 text-emerald-300 text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
               <span>{successBanner}</span>
             </div>
           )}
 
-          <div>
-            <label className="block text-xs font-bold text-slate-300 mb-1">
-              عنوان الدرس
-            </label>
-            <input
-              type="text"
-              required
-              value={lessonTitle}
-              onChange={(e) => setLessonTitle(e.target.value)}
-              placeholder="مثال: المجموعة الشمسية..."
-              className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-3 py-2.5 text-xs text-white outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-slate-300 mb-1.5">
-              1. مادة الدرس (تعرض للطالب للمراجعة):
-            </label>
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => setUploadType('text')}
-                className={`py-2 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border cursor-pointer transition ${
-                  uploadType === 'text'
-                    ? 'bg-emerald-600/20 border-emerald-500 text-emerald-300'
-                    : 'bg-slate-950 border-slate-800 text-slate-400'
-                }`}
-              >
-                <FileText className="w-3.5 h-3.5" />
-                <span>نص</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setUploadType('image')}
-                className={`py-2 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border cursor-pointer transition ${
-                  uploadType === 'image'
-                    ? 'bg-emerald-600/20 border-emerald-500 text-emerald-300'
-                    : 'bg-slate-950 border-slate-800 text-slate-400'
-                }`}
-              >
-                <ImageIcon className="w-3.5 h-3.5" />
-                <span>صورة</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setUploadType('pdf')}
-                className={`py-2 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border cursor-pointer transition ${
-                  uploadType === 'pdf'
-                    ? 'bg-emerald-600/20 border-emerald-500 text-emerald-300'
-                    : 'bg-slate-950 border-slate-800 text-slate-400'
-                }`}
-              >
-                <FileUp className="w-3.5 h-3.5" />
-                <span>ملف PDF</span>
-              </button>
-            </div>
-          </div>
-
-          {(uploadType === 'image' || uploadType === 'pdf') && (
-            <div className="bg-slate-950 border-2 border-dashed border-slate-700 hover:border-emerald-500/60 rounded-2xl p-4 text-center transition space-y-3">
+          {composerOpen && (
+            <form onSubmit={handlePublishLesson} className="space-y-2.5">
               <input
-                type="file"
-                id="teacher-file-upload"
-                accept={uploadType === 'image' ? 'image/*' : '.pdf,application/pdf'}
-                multiple={uploadType === 'image'}
-                onChange={handleFileChange}
-                className="hidden"
+                type="text"
+                required
+                value={lessonTitle}
+                onChange={(e) => setLessonTitle(e.target.value)}
+                placeholder="عنوان الدرس..."
+                className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
               />
-              <label
-                htmlFor="teacher-file-upload"
-                className="cursor-pointer flex flex-col items-center gap-1.5"
-              >
-                {uploadType === 'image' ? (
-                  <ImageIcon className="w-8 h-8 text-emerald-400" />
-                ) : (
-                  <FileUp className="w-8 h-8 text-amber-400" />
-                )}
-                <span className="text-xs font-bold text-slate-200">
-                  {uploadType === 'image'
-                    ? imageFilesList.length > 0
-                      ? `+ إضافة صورة أخرى (${imageFilesList.length} صور مختارة)`
-                      : 'اختيار صورة أو أكثر للدرس'
-                    : fileName
-                    ? `✅ ${fileName}`
-                    : 'اختيار ملف PDF'}
-                </span>
-              </label>
 
-              {uploadType === 'image' && imageFilesList.length > 0 && (
-                <div className="space-y-2 pt-1">
-                  <div className="grid grid-cols-2 gap-2">
-                    {imageFilesList.map((imgItem, idx) => (
-                      <div
-                        key={idx}
-                        className="relative bg-slate-900 border border-slate-800 rounded-xl p-1.5"
+              <textarea
+                rows={3}
+                value={rawText}
+                onChange={(e) => setRawText(e.target.value)}
+                placeholder="الشرح أو الملاحظات..."
+                className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl p-3 text-xs text-white outline-none resize-none leading-relaxed"
+              />
+
+              {/* شريط مرفقات سريع بسطر واحد */}
+              <div className="flex items-center gap-1.5">
+                <label
+                  className={`flex-1 h-9 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition ${
+                    imageFilesList.length > 0
+                      ? 'bg-indigo-500/20 border-indigo-500/60 text-indigo-300'
+                      : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700'
+                  }`}
+                >
+                  <ImageIcon className="w-3.5 h-3.5" />
+                  <span>
+                    {imageFilesList.length > 0
+                      ? `صور (${imageFilesList.length})`
+                      : 'صور'}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={handleImagesPick}
+                    className="hidden"
+                  />
+                </label>
+
+                <label
+                  className={`flex-1 h-9 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition ${
+                    pdfDataUrl
+                      ? 'bg-amber-500/20 border-amber-500/60 text-amber-300'
+                      : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700'
+                  }`}
+                >
+                  <FileUp className="w-3.5 h-3.5" />
+                  <span>PDF</span>
+                  <input
+                    type="file"
+                    accept=".pdf,application/pdf"
+                    onChange={handlePdfPick}
+                    className="hidden"
+                  />
+                </label>
+
+                <button
+                  type="button"
+                  onClick={isRecording ? stopVoiceRecording : startVoiceRecording}
+                  className={`flex-1 h-9 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition ${
+                    isRecording
+                      ? 'bg-rose-600 border-rose-500 text-white animate-pulse'
+                      : teacherAudioDataUrl
+                      ? 'bg-emerald-500/20 border-emerald-500/60 text-emerald-300'
+                      : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700'
+                  }`}
+                >
+                  {isRecording ? (
+                    <>
+                      <Square className="w-3 h-3 fill-current" />
+                      <span>
+                        {Math.floor(recordSeconds / 60)}:
+                        {String(recordSeconds % 60).padStart(2, '0')}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Mic className="w-3.5 h-3.5" />
+                      <span>صوت</span>
+                    </>
+                  )}
+                </button>
+
+                <label
+                  className="w-9 h-9 rounded-xl bg-slate-950 border border-slate-800 hover:border-slate-700 text-slate-300 flex items-center justify-center cursor-pointer transition shrink-0"
+                  title="ملف صوتي"
+                >
+                  <Music className="w-3.5 h-3.5" />
+                  <input
+                    type="file"
+                    accept="audio/*"
+                    onChange={handleAudioFileChange}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+
+              {recordError && (
+                <p className="text-[11px] font-bold text-rose-400">
+                  {recordError}
+                </p>
+              )}
+
+              {/* معاينات ديناميكية فقط عند وجود مرفقات */}
+              {imageFilesList.length > 0 && (
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {imageFilesList.map((imgItem, idx) => (
+                    <div key={idx} className="relative shrink-0">
+                      <img
+                        src={imgItem.dataUrl}
+                        alt={`صورة ${idx + 1}`}
+                        className="w-16 h-16 rounded-xl object-cover border border-slate-800"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setImageFilesList((prev) =>
+                            prev.filter((_, i) => i !== idx)
+                          )
+                        }
+                        className="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center cursor-pointer"
                       >
-                        <span className="absolute top-2 right-2 bg-slate-950/85 text-emerald-300 text-[10px] font-black px-1.5 py-0.5 rounded-md">
-                          صورة {idx + 1}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setImageFilesList((prev) => {
-                              const next = prev.filter((_, i) => i !== idx);
-                              setFileDataUrl(next[0]?.dataUrl || null);
-                              setFileName(
-                                next.length === 0
-                                  ? ''
-                                  : next.length === 1
-                                  ? next[0].name
-                                  : `${next.length} صور مرفقة`
-                              );
-                              return next;
-                            });
-                          }}
-                          className="absolute top-2 left-2 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center cursor-pointer shadow"
-                          title="حذف هذه الصورة"
-                        >
-                          ✖
-                        </button>
-                        <img
-                          src={imgItem.dataUrl}
-                          alt={imgItem.name || `صورة ${idx + 1}`}
-                          className="h-28 w-full mx-auto rounded-lg object-contain"
-                        />
-                      </div>
-                    ))}
-                  </div>
+                        ×
+                      </button>
+                    </div>
+                  ))}
                 </div>
+              )}
+
+              {pdfDataUrl && (
+                <div className="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs">
+                  <span className="truncate text-amber-300 font-bold">
+                    📄 {pdfFileName || 'ملف.pdf'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPdfDataUrl(null);
+                      setPdfFileName('');
+                    }}
+                    className="text-rose-400 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+
+              {teacherAudioDataUrl && (
+                <div className="bg-slate-950 border border-slate-800 rounded-xl p-2 space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-emerald-400 font-bold truncate">
+                      🎙️ {teacherAudioName || 'صوت'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTeacherAudioDataUrl(null);
+                        setTeacherAudioName('');
+                        setTeacherAudioMimeType('');
+                      }}
+                      className="text-rose-400 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <audio
+                    controls
+                    src={teacherAudioDataUrl}
+                    className="w-full h-8"
+                  />
+                </div>
+              )}
+
+              {/* عدد الأسئلة + نشر */}
+              <div className="flex items-center gap-2 pt-0.5">
+                <div className="flex items-center gap-1 shrink-0">
+                  {[5, 8, 10, 15].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setQuestionCount(n)}
+                      className={`w-7 h-9 rounded-lg border text-[11px] font-black cursor-pointer transition ${
+                        questionCount === n
+                          ? 'bg-indigo-600 border-indigo-500 text-white'
+                          : 'bg-slate-950 border-slate-800 text-slate-400'
+                      }`}
+                      title="عدد الأسئلة"
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isAnalyzing}
+                  className="flex-1 btn-3d-emerald h-9 rounded-xl text-xs font-black text-white flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+                >
+                  {isAnalyzing ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>جاري النشر...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>نشر الدرس</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+
+        {/* 2. قائمة الدروس المنشورة في نفس الواجهة */}
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between px-0.5">
+            <h3 className="text-xs font-black text-white">
+              الدروس{' '}
+              <span className="text-slate-400 font-bold">
+                ({subjectLessons.length})
+              </span>
+            </h3>
+          </div>
+
+          {subjectLessons.length > 4 && (
+            <div className="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 flex items-center gap-2">
+              <Search className="w-3.5 h-3.5 text-slate-400" />
+              <input
+                type="text"
+                value={lessonSearch}
+                onChange={(e) => setLessonSearch(e.target.value)}
+                placeholder="بحث في الدروس..."
+                className="flex-1 bg-transparent text-xs text-white placeholder:text-slate-400 outline-none"
+              />
+              {lessonSearch && (
+                <button
+                  type="button"
+                  onClick={() => setLessonSearch('')}
+                  className="text-slate-400 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
               )}
             </div>
           )}
 
-          <div>
-            <label className="block text-xs font-bold text-slate-300 mb-1">
-              {uploadType === 'text' ? 'محتوى الدرس النصي' : 'ملاحظات نصية للمادة (اختياري)'}
-            </label>
-            <textarea
-              rows={3}
-              value={rawText}
-              onChange={(e) => setRawText(e.target.value)}
-              placeholder="اكتب أو الصق نص الدرس هنا..."
-              className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl p-3 text-xs text-white outline-none resize-none leading-relaxed"
-            />
-          </div>
-
-          {/* القسم الثاني بالأسفل: إرسال صوت لتوجيه الذكاء الاصطناعي */}
-          <div className="bg-slate-950 border border-indigo-500/30 rounded-2xl p-3.5 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-black text-indigo-300 flex items-center gap-1.5">
-                <Mic className="w-3.5 h-3.5 text-rose-400" />
-                <span>2. توجيه صوتي للذكاء الاصطناعي (اختياري)</span>
-              </span>
-              {teacherAudioDataUrl && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTeacherAudioDataUrl(null);
-                    setTeacherAudioName('');
-                    setTeacherAudioMimeType('');
-                  }}
-                  className="text-[10px] font-bold text-rose-400 hover:text-rose-300 cursor-pointer"
-                >
-                  حذف الصوت ✖
-                </button>
-              )}
-            </div>
-
-            {recordError && (
-              <div className="bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs font-bold p-2 rounded-xl">
-                ⚠️ {recordError}
-              </div>
-            )}
-
-            <div className="flex items-center gap-2">
-              {!isRecording ? (
-                <button
-                  type="button"
-                  onClick={startVoiceRecording}
-                  className="flex-1 py-2.5 px-3 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/50 text-rose-300 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition"
-                >
-                  <Mic className="w-4 h-4 text-rose-400" />
-                  <span>سجّل صوتك لتوجيه الـ AI 🎙️</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={stopVoiceRecording}
-                  className="flex-1 py-2.5 px-3 rounded-xl bg-rose-600 text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer animate-pulse shadow-lg shadow-rose-600/40"
-                >
-                  <Square className="w-3.5 h-3.5 fill-current" />
-                  <span>
-                    جاري التسجيل ({Math.floor(recordSeconds / 60)}:
-                    {String(recordSeconds % 60).padStart(2, '0')}) — إيقاف
-                  </span>
-                </button>
-              )}
-
-              <input
-                type="file"
-                id="teacher-audio-upload"
-                accept="audio/*"
-                onChange={handleAudioFileChange}
-                className="hidden"
-              />
-              <label
-                htmlFor="teacher-audio-upload"
-                className="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-[11px] font-bold cursor-pointer transition shrink-0"
-              >
-                ملف صوتي
-              </label>
-            </div>
-
-            {teacherAudioDataUrl && (
-              <div className="pt-1 space-y-1">
-                <p className="text-[10px] font-bold text-emerald-400">
-                  ✅ {teacherAudioName || 'تم تجهيز التوجيه الصوتي للـ AI'}
-                </p>
-                <audio
-                  controls
-                  src={teacherAudioDataUrl}
-                  className="w-full h-8 rounded-xl"
-                />
-              </div>
-            )}
-          </div>
-
-          <button
-            type="submit"
-            disabled={isAnalyzing}
-            className="w-full btn-3d-emerald py-3 rounded-xl text-xs font-black text-white flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-          >
-            {isAnalyzing ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>جاري التحليل والنشر...</span>
-              </>
-            ) : (
-              <>
-                <Sparkles className="w-4 h-4" />
-                <span>تحليل ونشر الدرس ✨</span>
-              </>
-            )}
-          </button>
-        </form>
-
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-black text-slate-300 flex items-center gap-1.5">
-              <BookOpen className="w-4 h-4 text-emerald-400" />
-              <span>الدروس المنشورة ({subjectLessons.length})</span>
-            </h3>
-          </div>
-
-          {subjectLessons.length === 0 ? (
-            <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 text-center">
-              <p className="text-xs font-bold text-slate-400">
-                لم تقم برفع أي درس في هذه المادة بعد.
-              </p>
+          {visibleLessons.length === 0 ? (
+            <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 text-center text-xs font-bold text-slate-400">
+              لا توجد دروس بعد
             </div>
           ) : (
-            <div className="space-y-2.5">
-              {subjectLessons.map((les) => {
-                const isExpanded = expandedLessonId === les.id;
-                return (
-                  <div
-                    key={les.id}
-                    className="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-3"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <span className="inline-block bg-emerald-500/15 text-emerald-300 text-[10px] font-bold px-2 py-0.5 rounded-full mb-1">
-                          ✨ معالج بالذكاء الاصطناعي ({les.aiQuestions?.length || 0} أسئلة)
-                        </span>
-                        <h4 className="text-sm font-black text-white">{les.title}</h4>
-                      </div>
+            visibleLessons.map((les) => {
+              const isExpanded = expandedLessonId === les.id;
+              const imgs =
+                Array.isArray(les.imagePreviews) && les.imagePreviews.length > 0
+                  ? les.imagePreviews
+                  : les.imagePreview
+                  ? [les.imagePreview]
+                  : [];
 
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => openEditLessonModal(les)}
-                          className="bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-indigo-300 px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 cursor-pointer transition"
-                          title="تعديل عنوان الدرس أو الصورة أو ملف PDF أو الشرح"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                          <span>تعديل</span>
-                        </button>
-                        <button
-                          onClick={() =>
-                            setExpandedLessonId(isExpanded ? null : les.id)
-                          }
-                          className="bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 cursor-pointer transition"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>{isExpanded ? 'إخفاء' : 'معاينة الـ AI'}</span>
-                        </button>
-                        <button
-                          onClick={() => setLessonToDelete(les)}
-                          className="p-1.5 text-slate-500 hover:text-rose-400 rounded-xl cursor-pointer transition"
-                          title="حذف الدرس"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+              return (
+                <div
+                  key={les.id}
+                  className="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <h4 className="text-xs font-black text-white truncate">
+                        {les.title}
+                      </h4>
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                        <span className="bg-indigo-500/15 text-indigo-300 text-[10px] font-bold px-2 py-0.5 rounded-md">
+                          {les.aiQuestions?.length || 0} أسئلة
+                        </span>
+                        {imgs.length > 0 && (
+                          <span className="bg-sky-500/15 text-sky-300 text-[10px] font-bold px-2 py-0.5 rounded-md">
+                            {imgs.length} صور
+                          </span>
+                        )}
+                        {les.pdfPreview && (
+                          <span className="bg-amber-500/15 text-amber-300 text-[10px] font-bold px-2 py-0.5 rounded-md">
+                            PDF
+                          </span>
+                        )}
+                        {les.audioPreview && (
+                          <span className="bg-emerald-500/15 text-emerald-300 text-[10px] font-bold px-2 py-0.5 rounded-md">
+                            صوت
+                          </span>
+                        )}
                       </div>
                     </div>
 
-                    {isExpanded && (
-                      <div className="bg-slate-950 border border-slate-800/90 rounded-xl p-3 space-y-3 text-xs">
-                        {(les.imagePreview ||
-                          (Array.isArray(les.imagePreviews) &&
-                            les.imagePreviews.length > 0) ||
-                          les.pdfPreview ||
-                          les.audioPreview) && (
-                          <div className="bg-slate-900 border border-slate-800 rounded-xl p-2.5 space-y-2">
-                            <p className="font-black text-amber-300 text-[11px]">
-                              📎 مرفقات المادة المرفوعة للطالب:
-                            </p>
-                            {les.audioPreview && (
-                              <div className="bg-slate-950 border border-rose-500/40 rounded-xl p-2.5 space-y-1.5">
-                                <p className="text-[11px] font-black text-rose-300">
-                                  🎙️ التسجيل الصوتي للمعلم ({les.audioName || 'شرح صوتي'}):
-                                </p>
-                                <audio
-                                  controls
-                                  src={les.audioPreview}
-                                  className="w-full h-9 rounded-lg"
-                                />
-                              </div>
-                            )}
-                            {(Array.isArray(les.imagePreviews) &&
-                            les.imagePreviews.length > 0
-                              ? les.imagePreviews
-                              : les.imagePreview
-                              ? [les.imagePreview]
-                              : []
-                            ).map((imgSrc, imgIdx, imgArr) => (
-                              <div key={imgIdx} className="space-y-2">
-                                {imgArr.length > 1 && (
-                                  <p className="text-[11px] font-black text-emerald-300">
-                                    🖼️ صورة ({imgIdx + 1} من {imgArr.length}):
-                                  </p>
-                                )}
-                                <img
-                                  src={imgSrc}
-                                  alt={`${les.title} - ${imgIdx + 1}`}
-                                  className="w-full max-h-40 object-contain rounded-lg bg-slate-950 p-1"
-                                />
-                                <div className="grid grid-cols-2 gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      openOrDownloadTeacherMedia(
-                                        imgSrc,
-                                        'image',
-                                        `${les.title}_${imgIdx + 1}`,
-                                        les.fileName,
-                                        'open'
-                                      )
-                                    }
-                                    className="py-1.5 px-2 rounded-lg bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 font-black cursor-pointer"
-                                  >
-                                    🔍 فتح الصورة
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      openOrDownloadTeacherMedia(
-                                        imgSrc,
-                                        'image',
-                                        `${les.title}_${imgIdx + 1}`,
-                                        les.fileName,
-                                        'download'
-                                      )
-                                    }
-                                    className="py-1.5 px-2 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-black cursor-pointer"
-                                  >
-                                    ⬇️ تحميل الصورة
-                                  </button>
-                                </div>
-                              </div>
-                            ))}
-                            {les.pdfPreview && (
-                              <div className="grid grid-cols-2 gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    openOrDownloadTeacherMedia(
-                                      les.pdfPreview,
-                                      'pdf',
-                                      les.title,
-                                      les.fileName,
-                                      'open'
-                                    )
-                                  }
-                                  className="py-1.5 px-2 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 font-black cursor-pointer"
-                                >
-                                  📄 فتح الـ PDF
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    openOrDownloadTeacherMedia(
-                                      les.pdfPreview,
-                                      'pdf',
-                                      les.title,
-                                      les.fileName,
-                                      'download'
-                                    )
-                                  }
-                                  className="py-1.5 px-2 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-black cursor-pointer"
-                                >
-                                  ⬇️ تحميل الـ PDF
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                        )}
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedLessonId(isExpanded ? null : les.id)
+                        }
+                        className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer transition ${
+                          isExpanded
+                            ? 'bg-indigo-600 text-white'
+                            : 'bg-slate-800 hover:bg-slate-700 text-slate-200'
+                        }`}
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>{isExpanded ? 'إغلاق' : 'عرض'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openEditLessonModal(les)}
+                        className="p-1.5 bg-slate-800 hover:bg-slate-700 text-amber-300 rounded-lg cursor-pointer transition"
+                        title="تعديل"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setLessonToDelete(les)}
+                        className="p-1.5 bg-rose-950/60 hover:bg-rose-900 text-rose-400 rounded-lg cursor-pointer transition"
+                        title="حذف"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
 
-                        <div>
-                          <p className="font-black text-indigo-300 mb-1">
-                            🤖 الشرح المبسط الذي يظهر للطالب:
-                          </p>
-                          <p className="text-slate-300 whitespace-pre-line leading-relaxed">
-                            {les.aiSummary}
-                          </p>
+                  {isExpanded && (
+                    <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-3 text-xs">
+                      {les.audioPreview && (
+                        <audio
+                          controls
+                          src={les.audioPreview}
+                          className="w-full h-8"
+                        />
+                      )}
+
+                      {imgs.length > 0 && (
+                        <div className="flex gap-2 overflow-x-auto pb-1">
+                          {imgs.map((imgSrc, imgIdx) => (
+                            <button
+                              key={imgIdx}
+                              type="button"
+                              onClick={() =>
+                                openOrDownloadTeacherMedia(
+                                  imgSrc,
+                                  'image',
+                                  `${les.title}_${imgIdx + 1}`,
+                                  les.fileName,
+                                  'open'
+                                )
+                              }
+                              className="shrink-0 cursor-pointer"
+                            >
+                              <img
+                                src={imgSrc}
+                                alt=""
+                                className="h-24 w-24 object-cover rounded-lg border border-slate-800"
+                              />
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      {les.pdfPreview && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openOrDownloadTeacherMedia(
+                              les.pdfPreview,
+                              'pdf',
+                              les.title,
+                              les.fileName,
+                              'open'
+                            )
+                          }
+                          className="w-full py-1.5 px-3 rounded-lg bg-amber-500/15 text-amber-300 font-bold cursor-pointer"
+                        >
+                          📄 فتح PDF
+                        </button>
+                      )}
+
+                      {les.aiSummary && (
+                        <p className="text-slate-300 whitespace-pre-line leading-relaxed">
+                          {les.aiSummary}
+                        </p>
+                      )}
+
+                      {/* بنك الأسئلة */}
+                      <div className="space-y-2 pt-1 border-t border-slate-800">
+                        <div className="flex items-center justify-between">
+                          <span className="font-black text-indigo-300">
+                            الأسئلة ({les.aiQuestions?.length || 0})
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingQuestionKey(`${les.id}_new`);
+                              setDraftQuestionText('');
+                              setDraftOptions(['', '', '', '']);
+                              setDraftCorrectIndex(0);
+                            }}
+                            className="bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 px-2.5 py-1 rounded-lg text-[10px] font-black cursor-pointer transition"
+                          >
+                            + سؤال
+                          </button>
                         </div>
 
-                        {les.aiKeyPoints?.length > 0 && (
-                          <div>
-                            <p className="font-black text-emerald-300 mb-1">
-                              📌 النقاط الذهبية المستخلصة:
-                            </p>
-                            <ul className="space-y-1 text-slate-300">
-                              {les.aiKeyPoints.map((pt, i) => (
-                                <li key={i}>{pt}</li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
-
-                        <div>
-                          <div className="flex items-center justify-between mb-2">
-                            <p className="font-black text-amber-300 flex items-center gap-1">
-                              <HelpCircle className="w-3.5 h-3.5" />
-                              <span>
-                                بنك الأسئلة ({les.aiQuestions?.length || 0} أسئلة):
-                              </span>
-                            </p>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingQuestionKey(`${les.id}_new`);
-                                setDraftQuestionText('');
-                                setDraftOptions(['', '', '', '']);
-                                setDraftCorrectIndex(0);
-                              }}
-                              className="bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/50 text-emerald-300 px-2.5 py-1 rounded-xl text-[10px] font-black cursor-pointer transition"
-                            >
-                              + إضافة سؤال جديد
-                            </button>
-                          </div>
-
-                          <div className="space-y-2">
-                            {(les.aiQuestions || []).map((q, qIdx) => {
-                              const currentKey = `${les.id}_${qIdx}`;
-                              const isEditingThis = editingQuestionKey === currentKey;
-
-                              if (isEditingThis) {
-                                return (
+                        {(les.aiQuestions || []).map((q, qIdx) => {
+                          const currentKey = `${les.id}_${qIdx}`;
+                          if (editingQuestionKey === currentKey) {
+                            return (
+                              <div
+                                key={qIdx}
+                                className="bg-slate-900 border border-indigo-500/50 rounded-xl p-2.5 space-y-2"
+                              >
+                                <input
+                                  type="text"
+                                  value={draftQuestionText}
+                                  onChange={(e) =>
+                                    setDraftQuestionText(e.target.value)
+                                  }
+                                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none"
+                                />
+                                {draftOptions.map((optVal, oIdx) => (
                                   <div
-                                    key={qIdx}
-                                    className="bg-slate-900 border border-indigo-500/60 rounded-xl p-3 space-y-2.5"
+                                    key={oIdx}
+                                    className="flex items-center gap-1.5"
                                   >
-                                    <div>
-                                      <label className="block text-[10px] font-bold text-indigo-300 mb-1">
-                                        تعديل نص السؤال ({qIdx + 1}):
-                                      </label>
-                                      <input
-                                        type="text"
-                                        value={draftQuestionText}
-                                        onChange={(e) =>
-                                          setDraftQuestionText(e.target.value)
-                                        }
-                                        className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none"
-                                      />
-                                    </div>
-                                    <div className="space-y-1.5">
-                                      <span className="block text-[10px] font-bold text-slate-400">
-                                        الخيارات (اضغط على الدائرة لتحديد الجواب الصحيح):
-                                      </span>
-                                      {draftOptions.map((optVal, oIdx) => (
-                                        <div
-                                          key={oIdx}
-                                          className="flex items-center gap-1.5"
-                                        >
-                                          <button
-                                            type="button"
-                                            onClick={() =>
-                                              setDraftCorrectIndex(oIdx)
-                                            }
-                                            className={`w-5 h-5 rounded-full border flex items-center justify-center text-[10px] cursor-pointer shrink-0 ${
-                                              draftCorrectIndex === oIdx
-                                                ? 'bg-emerald-500 border-emerald-400 text-slate-950 font-black'
-                                                : 'bg-slate-950 border-slate-700 text-slate-500'
-                                            }`}
-                                          >
-                                            ✓
-                                          </button>
-                                          <input
-                                            type="text"
-                                            value={optVal}
-                                            onChange={(e) => {
-                                              const next = [...draftOptions];
-                                              next[oIdx] = e.target.value;
-                                              setDraftOptions(next);
-                                            }}
-                                            placeholder={`الخيار ${oIdx + 1}`}
-                                            className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-[11px] text-white outline-none"
-                                          />
-                                        </div>
-                                      ))}
-                                    </div>
-                                    <div className="flex items-center gap-2 pt-1">
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          if (!draftQuestionText.trim()) return;
-                                          const nextQuestions = [
-                                            ...(les.aiQuestions || []),
-                                          ];
-                                          nextQuestions[qIdx] = {
-                                            ...q,
-                                            question: draftQuestionText.trim(),
-                                            options: draftOptions.map(
-                                              (o, idx) =>
-                                                o.trim() || `خيار ${idx + 1}`
-                                            ),
-                                            correctIndex: draftCorrectIndex,
-                                          };
-                                          updateLessonQuestions(
-                                            les.id,
-                                            nextQuestions
-                                          );
-                                          setEditingQuestionKey(null);
-                                        }}
-                                        className="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-[11px] font-black cursor-pointer"
-                                      >
-                                        حفظ التعديل ✅
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          setEditingQuestionKey(null)
-                                        }
-                                        className="bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer"
-                                      >
-                                        إلغاء
-                                      </button>
-                                    </div>
-                                  </div>
-                                );
-                              }
-
-                              return (
-                                <div
-                                  key={qIdx}
-                                  className="bg-slate-900 border border-slate-800 rounded-lg p-2.5 space-y-1.5"
-                                >
-                                  <div className="flex items-start justify-between gap-2">
-                                    <p className="font-bold text-white">
-                                      س{qIdx + 1}: {q.question}
-                                    </p>
-                                    <div className="flex items-center gap-1 shrink-0">
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setEditingQuestionKey(currentKey);
-                                          setDraftQuestionText(q.question || '');
-                                          const opts = Array.isArray(q.options)
-                                            ? [...q.options]
-                                            : [];
-                                          while (opts.length < 4) opts.push('');
-                                          setDraftOptions(opts.slice(0, 4));
-                                          setDraftCorrectIndex(
-                                            Number(q.correctIndex) || 0
-                                          );
-                                        }}
-                                        className="px-2 py-0.5 bg-slate-800 hover:bg-indigo-600/30 text-indigo-300 rounded text-[10px] font-bold cursor-pointer"
-                                      >
-                                        تعديل ✏️
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          const nextQuestions = (
-                                            les.aiQuestions || []
-                                          ).filter((_, idx) => idx !== qIdx);
-                                          updateLessonQuestions(
-                                            les.id,
-                                            nextQuestions
-                                          );
-                                        }}
-                                        className="px-1.5 py-0.5 bg-slate-800 hover:bg-rose-600/30 text-rose-300 rounded text-[10px] font-bold cursor-pointer"
-                                        title="حذف السؤال"
-                                      >
-                                        ✖
-                                      </button>
-                                    </div>
-                                  </div>
-                                  <p className="text-[11px] text-emerald-400 font-bold">
-                                    ✅ الجواب الصحيح: {q.options?.[q.correctIndex]}
-                                  </p>
-                                </div>
-                              );
-                            })}
-
-                            {editingQuestionKey === `${les.id}_new` && (
-                              <div className="bg-slate-900 border border-emerald-500/60 rounded-xl p-3 space-y-2.5">
-                                <div>
-                                  <label className="block text-[10px] font-bold text-emerald-300 mb-1">
-                                    إضافة سؤال جديد للدرس:
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={draftQuestionText}
-                                    onChange={(e) =>
-                                      setDraftQuestionText(e.target.value)
-                                    }
-                                    placeholder="اكتب نص السؤال الجديد..."
-                                    className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none"
-                                  />
-                                </div>
-                                <div className="space-y-1.5">
-                                  <span className="block text-[10px] font-bold text-slate-400">
-                                    الخيارات (اضغط على الدائرة لتحديد الجواب الصحيح):
-                                  </span>
-                                  {draftOptions.map((optVal, oIdx) => (
-                                    <div
-                                      key={oIdx}
-                                      className="flex items-center gap-1.5"
+                                    <button
+                                      type="button"
+                                      onClick={() => setDraftCorrectIndex(oIdx)}
+                                      className={`w-5 h-5 rounded-full border text-[10px] cursor-pointer shrink-0 ${
+                                        draftCorrectIndex === oIdx
+                                          ? 'bg-emerald-500 border-emerald-400 text-slate-950 font-black'
+                                          : 'bg-slate-950 border-slate-700 text-slate-500'
+                                      }`}
                                     >
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          setDraftCorrectIndex(oIdx)
-                                        }
-                                        className={`w-5 h-5 rounded-full border flex items-center justify-center text-[10px] cursor-pointer shrink-0 ${
-                                          draftCorrectIndex === oIdx
-                                            ? 'bg-emerald-500 border-emerald-400 text-slate-950 font-black'
-                                            : 'bg-slate-950 border-slate-700 text-slate-500'
-                                        }`}
-                                      >
-                                        ✓
-                                      </button>
-                                      <input
-                                        type="text"
-                                        value={optVal}
-                                        onChange={(e) => {
-                                          const next = [...draftOptions];
-                                          next[oIdx] = e.target.value;
-                                          setDraftOptions(next);
-                                        }}
-                                        placeholder={`الخيار ${oIdx + 1}`}
-                                        className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-[11px] text-white outline-none"
-                                      />
-                                    </div>
-                                  ))}
-                                </div>
-                                <div className="flex items-center gap-2 pt-1">
+                                      ✓
+                                    </button>
+                                    <input
+                                      type="text"
+                                      value={optVal}
+                                      onChange={(e) => {
+                                        const next = [...draftOptions];
+                                        next[oIdx] = e.target.value;
+                                        setDraftOptions(next);
+                                      }}
+                                      placeholder={`الخيار ${oIdx + 1}`}
+                                      className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-white outline-none"
+                                    />
+                                  </div>
+                                ))}
+                                <div className="flex gap-2">
                                   <button
                                     type="button"
                                     onClick={() => {
                                       if (!draftQuestionText.trim()) return;
-                                      const newQ = {
+                                      const nextQuestions = [
+                                        ...(les.aiQuestions || []),
+                                      ];
+                                      nextQuestions[qIdx] = {
+                                        ...q,
                                         question: draftQuestionText.trim(),
                                         options: draftOptions.map(
                                           (o, idx) =>
                                             o.trim() || `خيار ${idx + 1}`
                                         ),
                                         correctIndex: draftCorrectIndex,
-                                        explanation: 'سؤال مضاف من أستاذ المادة.',
-                                        difficulty: 'متوسط',
                                       };
-                                      const nextQuestions = [
-                                        ...(les.aiQuestions || []),
-                                        newQ,
-                                      ];
                                       updateLessonQuestions(
                                         les.id,
                                         nextQuestions
                                       );
                                       setEditingQuestionKey(null);
                                     }}
-                                    className="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-[11px] font-black cursor-pointer"
+                                    className="bg-emerald-600 text-white px-3 py-1 rounded-lg text-[11px] font-black cursor-pointer"
                                   >
-                                    إضافة السؤال ✅
+                                    حفظ
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => setEditingQuestionKey(null)}
-                                    className="bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer"
+                                    className="bg-slate-800 text-slate-300 px-3 py-1 rounded-lg text-[11px] font-bold cursor-pointer"
                                   >
                                     إلغاء
                                   </button>
                                 </div>
                               </div>
-                            )}
+                            );
+                          }
+
+                          return (
+                            <div
+                              key={qIdx}
+                              className="bg-slate-900 border border-slate-800 rounded-lg p-2.5 space-y-1"
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <p className="font-bold text-white">
+                                  {qIdx + 1}. {q.question}
+                                </p>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingQuestionKey(currentKey);
+                                      setDraftQuestionText(q.question || '');
+                                      const opts = Array.isArray(q.options)
+                                        ? [...q.options]
+                                        : [];
+                                      while (opts.length < 4) opts.push('');
+                                      setDraftOptions(opts.slice(0, 4));
+                                      setDraftCorrectIndex(
+                                        Number(q.correctIndex) || 0
+                                      );
+                                    }}
+                                    className="p-1 bg-slate-800 text-indigo-300 rounded cursor-pointer"
+                                  >
+                                    <Pencil className="w-3 h-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      updateLessonQuestions(
+                                        les.id,
+                                        (les.aiQuestions || []).filter(
+                                          (_, idx) => idx !== qIdx
+                                        )
+                                      );
+                                    }}
+                                    className="p-1 bg-slate-800 text-rose-400 rounded cursor-pointer"
+                                  >
+                                    <X className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              </div>
+                              <p className="text-[11px] text-emerald-400 font-bold">
+                                ✓ {q.options?.[q.correctIndex]}
+                              </p>
+                            </div>
+                          );
+                        })}
+
+                        {editingQuestionKey === `${les.id}_new` && (
+                          <div className="bg-slate-900 border border-emerald-500/50 rounded-xl p-2.5 space-y-2">
+                            <input
+                              type="text"
+                              value={draftQuestionText}
+                              onChange={(e) =>
+                                setDraftQuestionText(e.target.value)
+                              }
+                              placeholder="نص السؤال..."
+                              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none"
+                            />
+                            {draftOptions.map((optVal, oIdx) => (
+                              <div
+                                key={oIdx}
+                                className="flex items-center gap-1.5"
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => setDraftCorrectIndex(oIdx)}
+                                  className={`w-5 h-5 rounded-full border text-[10px] cursor-pointer shrink-0 ${
+                                    draftCorrectIndex === oIdx
+                                      ? 'bg-emerald-500 border-emerald-400 text-slate-950 font-black'
+                                      : 'bg-slate-950 border-slate-700 text-slate-500'
+                                  }`}
+                                >
+                                  ✓
+                                </button>
+                                <input
+                                  type="text"
+                                  value={optVal}
+                                  onChange={(e) => {
+                                    const next = [...draftOptions];
+                                    next[oIdx] = e.target.value;
+                                    setDraftOptions(next);
+                                  }}
+                                  placeholder={`الخيار ${oIdx + 1}`}
+                                  className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-white outline-none"
+                                />
+                              </div>
+                            ))}
+                            <div className="flex gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!draftQuestionText.trim()) return;
+                                  updateLessonQuestions(les.id, [
+                                    ...(les.aiQuestions || []),
+                                    {
+                                      question: draftQuestionText.trim(),
+                                      options: draftOptions.map(
+                                        (o, idx) => o.trim() || `خيار ${idx + 1}`
+                                      ),
+                                      correctIndex: draftCorrectIndex,
+                                      explanation: '',
+                                      difficulty: 'متوسط',
+                                    },
+                                  ]);
+                                  setEditingQuestionKey(null);
+                                }}
+                                className="bg-emerald-600 text-white px-3 py-1 rounded-lg text-[11px] font-black cursor-pointer"
+                              >
+                                إضافة
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingQuestionKey(null)}
+                                className="bg-slate-800 text-slate-300 px-3 py-1 rounded-lg text-[11px] font-bold cursor-pointer"
+                              >
+                                إلغاء
+                              </button>
+                            </div>
                           </div>
-                        </div>
+                        )}
                       </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })
           )}
         </div>
       </div>

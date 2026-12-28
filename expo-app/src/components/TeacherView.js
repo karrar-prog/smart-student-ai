@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -70,14 +70,13 @@ export default function TeacherView({
   teacherSession,
   dbState,
   onLogout,
-  theme = 'dark',
+  theme = 'light',
   onToggleTheme,
   fontScale = DEFAULT_FONT_SCALE,
 }) {
   const C = getThemePalette(theme);
-  const [activeTab, setActiveTab] = useState('upload'); // 'upload' | 'lessons'
 
-  // بيانات الأستاذ الحية من قاعدة البيانات
+  // بيانات الأستاذ الحية
   const currentSubject = (dbState?.subjects || []).find(
     (s) => s.id === teacherSession.subjectId
   );
@@ -90,16 +89,19 @@ export default function TeacherView({
   const teacherAccent =
     COLOR_THEMES[teacherColorKey]?.primary || C.accentEmerald;
 
-  // حقول رفع درس جديد (مع دعم رفع أكثر من صورة!)
+  // واجهة واحدة موحّدة: بطاقة إنشاء درس قابلة للطي + قائمة الدروس أسفلها مباشرة
+  const [composerOpen, setComposerOpen] = useState(true);
+  const [lessonSearch, setLessonSearch] = useState('');
+
+  // حقول إنشاء درس (متعددة الصور + PDF + صوت + نص بدون تبديل أنماط معقد)
   const [title, setTitle] = useState('');
-  const [fileType, setFileType] = useState('text'); // 'text' | 'image' | 'pdf'
   const [rawText, setRawText] = useState('');
   const [imagePreviews, setImagePreviews] = useState([]);
   const [pdfPreview, setPdfPreview] = useState(null);
   const [fileName, setFileName] = useState('');
   const [questionCount, setQuestionCount] = useState('5');
 
-  // التسجيل الصوتي للأستاذ عبر expo-audio
+  // التسجيل الصوتي عبر expo-audio
   const audioRecorder = useAudioRecorder(RecordingPresets.LOW_QUALITY);
   const recorderState = useAudioRecorderState(audioRecorder);
   const [audioPreview, setAudioPreview] = useState(null);
@@ -108,7 +110,7 @@ export default function TeacherView({
 
   const [isAnalyzing, setIsAnalyzing] = useState(false);
 
-  // نافذة معاينة الـ AI + تعديل الأسئلة
+  // نافذة معاينة الدرس والأسئلة
   const [previewLessonId, setPreviewLessonId] = useState(null);
   const [editingQIdx, setEditingQIdx] = useState(null);
   const [qDraft, setQDraft] = useState(null);
@@ -138,18 +140,28 @@ export default function TeacherView({
     };
   }, []);
 
-  const myLessons = (dbState?.lessons || []).filter(
-    (l) => l.subjectId === teacherSession.subjectId
+  const myLessons = useMemo(
+    () =>
+      (dbState?.lessons || []).filter(
+        (l) => l.subjectId === teacherSession.subjectId
+      ),
+    [dbState?.lessons, teacherSession.subjectId]
   );
+
+  const visibleLessons = useMemo(() => {
+    const q = lessonSearch.trim().toLowerCase();
+    if (!q) return myLessons;
+    return myLessons.filter((l) => (l.title || '').toLowerCase().includes(q));
+  }, [myLessons, lessonSearch]);
 
   const previewLesson = myLessons.find((l) => l.id === previewLessonId) || null;
 
-  // اختيار صورة أو عدة صور من المعرض (رفع أكثر من صورة)
+  // اختيار عدة صور من المعرض
   const pickMultipleImages = async (target = 'create') => {
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert('صلاحية الصور', 'يرجى السماح للتطبيق بالوصول إلى الصور.');
+        Alert.alert('تنبيه', 'يرجى السماح بالوصول إلى الصور.');
         return;
       }
       const res = await ImagePicker.launchImageLibraryAsync({
@@ -171,23 +183,25 @@ export default function TeacherView({
         .filter(Boolean);
 
       if (target === 'create') {
-        setImagePreviews((prev) => [...prev, ...added]);
-        setFileType('image');
-        setFileName(`${imagePreviews.length + added.length} صورة للدرس`);
+        setImagePreviews((prev) => {
+          const next = [...prev, ...added];
+          if (!pdfPreview) setFileName(`${next.length} صور`);
+          return next;
+        });
       } else {
         setEditImages((prev) => [...prev, ...added]);
       }
-    } catch (err) {
-      Alert.alert('خطأ', 'تعذر قراءة الصور المختارة.');
+    } catch {
+      Alert.alert('خطأ', 'تعذر قراءة الصور.');
     }
   };
 
-  // التقاط صورة مباشرة بالكاميرا وإضافتها إلى قائمة صور الدرس
+  // التقاط صورة بالكاميرا
   const captureImageFromCamera = async (target = 'create') => {
     try {
       const perm = await ImagePicker.requestCameraPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert('صلاحية الكاميرا', 'يرجى السماح للتطبيق باستخدام الكاميرا.');
+        Alert.alert('تنبيه', 'يرجى السماح باستخدام الكاميرا.');
         return;
       }
       const res = await ImagePicker.launchCameraAsync({
@@ -201,9 +215,11 @@ export default function TeacherView({
         : asset.uri;
 
       if (target === 'create') {
-        setImagePreviews((prev) => [...prev, dataUrl]);
-        setFileType('image');
-        setFileName(`${imagePreviews.length + 1} صورة للدرس`);
+        setImagePreviews((prev) => {
+          const next = [...prev, dataUrl];
+          if (!pdfPreview) setFileName(`${next.length} صور`);
+          return next;
+        });
       } else {
         setEditImages((prev) => [...prev, dataUrl]);
       }
@@ -227,7 +243,6 @@ export default function TeacherView({
       if (target === 'create') {
         setPdfPreview(dataUrl);
         setFileName(asset.name || 'ملف_الدرس.pdf');
-        setFileType('pdf');
       } else {
         setEditPdf(dataUrl);
         setEditFileName(asset.name || 'ملف_الدرس.pdf');
@@ -237,7 +252,7 @@ export default function TeacherView({
     }
   };
 
-  // اختيار ملف صوتي من الجهاز
+  // اختيار ملف صوتي
   const pickAudioDocument = async () => {
     try {
       const res = await DocumentPicker.getDocumentAsync({
@@ -250,13 +265,13 @@ export default function TeacherView({
       const b64 = await f.base64();
       const mime = asset.mimeType || 'audio/mp4';
       setAudioPreview(`data:${mime};base64,${b64}`);
-      setAudioName(asset.name || 'تسجيل_صوتي.m4a');
+      setAudioName(asset.name || 'تسجيل.m4a');
     } catch {
       Alert.alert('خطأ', 'تعذر قراءة الملف الصوتي.');
     }
   };
 
-  // بدء/إيقاف التسجيل الصوتي الأصلي للأستاذ
+  // تسجيل صوتي مباشر
   const handleToggleRecording = async () => {
     try {
       if (recorderState.isRecording) {
@@ -270,17 +285,14 @@ export default function TeacherView({
           const recFile = new File(uri);
           const b64 = await recFile.base64();
           setAudioPreview(`data:audio/mp4;base64,${b64}`);
-          setAudioName('تسجيل_الأستاذ_الصوتي.m4a');
+          setAudioName('تسجيل صوتي');
         }
       } else {
         stopAllAudioAndSpeech();
         setIsPlayingAudio(false);
         const perm = await requestRecordingPermissionsAsync();
         if (!perm.granted) {
-          Alert.alert(
-            'صلاحية المايكروفون',
-            'يرجى السماح للتطبيق بالوصول إلى المايكروفون لتسجيل الشرح.'
-          );
+          Alert.alert('تنبيه', 'يرجى السماح بالمايكروفون.');
           return;
         }
         await setAudioModeAsync({
@@ -290,8 +302,8 @@ export default function TeacherView({
         await audioRecorder.prepareToRecordAsync();
         audioRecorder.record();
       }
-    } catch (err) {
-      Alert.alert('تعذر التسجيل', 'حدث خطأ أثناء تشغيل المايكروفون.');
+    } catch {
+      Alert.alert('خطأ', 'تعذر تشغيل المايكروفون.');
     }
   };
 
@@ -315,14 +327,14 @@ export default function TeacherView({
       const f = new File(uri);
       await f.preview();
     } catch {
-      Alert.alert('ملف PDF', 'ملف الـ PDF محفوظ ومربوط مع الذكاء الاصطناعي.');
+      Alert.alert('ملف PDF', 'تعذر فتح الملف.');
     }
   };
 
-  // تحليل ونشر الدرس عبر Gemini AI
+  // نشر الدرس بالذكاء الاصطناعي
   const handlePublishLesson = async () => {
     if (!title.trim()) {
-      Alert.alert('تنبيه', 'يرجى كتابة عنوان الدرس أولاً.');
+      Alert.alert('تنبيه', 'أدخل عنوان الدرس.');
       return;
     }
     if (
@@ -331,12 +343,15 @@ export default function TeacherView({
       !pdfPreview &&
       !audioPreview
     ) {
-      Alert.alert(
-        'محتوى الدرس مطلوب',
-        'يرجى كتابة نص الدرس أو رفع صورة/صور أو ملف PDF أو تسجيل صوتي.'
-      );
+      Alert.alert('تنبيه', 'أضف نصاً أو صوراً أو PDF أو صوتاً للدرس.');
       return;
     }
+
+    const resolvedType = pdfPreview
+      ? 'pdf'
+      : imagePreviews.length > 0
+      ? 'image'
+      : 'text';
 
     setIsAnalyzing(true);
     try {
@@ -345,9 +360,9 @@ export default function TeacherView({
         subjectName: teacherSession.subjectName,
         stageName: teacherSession.stageName,
         rawText: rawText.trim(),
-        fileDataUrl: fileType === 'pdf' ? pdfPreview : imagePreviews[0] || null,
-        fileMimeType: fileType === 'pdf' ? 'application/pdf' : 'image/jpeg',
-        imageDataUrls: fileType === 'image' ? imagePreviews : [],
+        fileDataUrl: resolvedType === 'pdf' ? pdfPreview : imagePreviews[0] || null,
+        fileMimeType: resolvedType === 'pdf' ? 'application/pdf' : 'image/jpeg',
+        imageDataUrls: imagePreviews,
         teacherAudioDataUrl: audioPreview,
         teacherAudioMimeType: 'audio/mp4',
         questionCount: Number(questionCount) || 5,
@@ -359,8 +374,10 @@ export default function TeacherView({
         subjectId: teacherSession.subjectId,
         subjectName: teacherSession.subjectName,
         title: title.trim(),
-        fileType,
-        fileName,
+        fileType: resolvedType,
+        fileName:
+          fileName ||
+          (imagePreviews.length > 0 ? `${imagePreviews.length} صور` : ''),
         rawText: rawText.trim(),
         imagePreview: imagePreviews[0] || null,
         imagePreviews,
@@ -370,7 +387,6 @@ export default function TeacherView({
         aiData,
       });
 
-      // إعادة تصفير النموذج والانتقال للمعاينة
       setTitle('');
       setRawText('');
       setImagePreviews([]);
@@ -378,16 +394,14 @@ export default function TeacherView({
       setFileName('');
       setAudioPreview(null);
       setAudioName('');
-      setActiveTab('lessons');
       setPreviewLessonId(created.id);
     } catch {
-      Alert.alert('خطأ', 'حدث خطأ أثناء تحليل الدرس، يرجى المحاولة مجدداً.');
+      Alert.alert('خطأ', 'تعذر نشر الدرس، حاول مجدداً.');
     } finally {
       setIsAnalyzing(false);
     }
   };
 
-  // فتح نافذة تعديل الدرس
   const openEditLessonModal = (lesson) => {
     setEditLesson(lesson);
     setEditTitle(lesson.title || '');
@@ -407,11 +421,7 @@ export default function TeacherView({
       imagePreviews: editImages,
       pdfPreview: editPdf,
       fileName: editFileName,
-      fileType: editPdf
-        ? 'pdf'
-        : editImages.length > 0
-        ? 'image'
-        : 'text',
+      fileType: editPdf ? 'pdf' : editImages.length > 0 ? 'image' : 'text',
     });
     if (res?.error) {
       Alert.alert('تنبيه', res.error);
@@ -420,7 +430,6 @@ export default function TeacherView({
     setEditLesson(null);
   };
 
-  // تعديل أو إضافة سؤال داخل معاينة الـ AI
   const handleSaveQuestionDraft = () => {
     if (!previewLesson || !qDraft || !qDraft.question.trim()) return;
     const list = [...(previewLesson.aiQuestions || [])];
@@ -455,13 +464,14 @@ export default function TeacherView({
   };
 
   const recSec = Math.floor((recorderState.durationMillis || 0) / 1000);
-  const recFormatted = `${String(Math.floor(recSec / 60)).padStart(2, '0')}:${String(
-    recSec % 60
-  ).padStart(2, '0')}`;
+  const recFormatted = `${String(Math.floor(recSec / 60)).padStart(
+    2,
+    '0'
+  )}:${String(recSec % 60).padStart(2, '0')}`;
 
   return (
     <View style={[styles.container, { backgroundColor: C.bg }]}>
-      {/* الهيدر العلوي للأستاذ */}
+      {/* هيدر كلاسيكي موحد */}
       <View
         style={[
           styles.header,
@@ -482,28 +492,28 @@ export default function TeacherView({
           <View
             style={[styles.teacherAvatar, { backgroundColor: teacherAccent }]}
           >
-            <Text style={{ fontSize: 21 }}>{teacherIconLive}</Text>
+            <Text style={{ fontSize: 19 }}>{teacherIconLive}</Text>
           </View>
-          <View style={{ alignItems: 'flex-end' }}>
+          <View style={{ alignItems: 'flex-end', flex: 1 }}>
             <Text
               style={{
                 color: C.text,
                 fontSize: sf(14.5, fontScale),
-                fontWeight: '900',
+                fontWeight: '800',
               }}
               numberOfLines={1}
             >
-              {teacherNameLive}
+              {teacherSession.subjectName}
             </Text>
             <Text
               style={{
                 color: C.textMuted,
                 fontSize: sf(11, fontScale),
-                fontWeight: '700',
+                fontWeight: '600',
               }}
               numberOfLines={1}
             >
-              {teacherSession.subjectName} • {teacherSession.stageName}
+              {teacherNameLive} • {teacherSession.stageName}
             </Text>
           </View>
         </TouchableOpacity>
@@ -528,408 +538,316 @@ export default function TeacherView({
         </View>
       </View>
 
-      {/* شريط التبويبات */}
-      <View
-        style={[
-          styles.tabsBar,
-          { backgroundColor: C.headerBg, borderBottomColor: C.border },
-        ]}
-      >
-        <TouchableOpacity
-          onPress={() => setActiveTab('upload')}
-          style={[
-            styles.topTab,
-            activeTab === 'upload' && { backgroundColor: teacherAccent },
-          ]}
-        >
-          <Ionicons
-            name="cloud-upload-outline"
-            size={16}
-            color={activeTab === 'upload' ? '#ffffff' : C.textSecondary}
-          />
-          <Text
-            style={{
-              color: activeTab === 'upload' ? '#ffffff' : C.textSecondary,
-              fontSize: sf(12.5, fontScale),
-              fontWeight: '900',
-            }}
-          >
-            رفع درس جديد
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          onPress={() => setActiveTab('lessons')}
-          style={[
-            styles.topTab,
-            activeTab === 'lessons' && { backgroundColor: C.accentIndigo },
-          ]}
-        >
-          <Ionicons
-            name="library-outline"
-            size={16}
-            color={activeTab === 'lessons' ? '#ffffff' : C.textSecondary}
-          />
-          <Text
-            style={{
-              color: activeTab === 'lessons' ? '#ffffff' : C.textSecondary,
-              fontSize: sf(12.5, fontScale),
-              fontWeight: '900',
-            }}
-          >
-            دروسي المنشورة ({myLessons.length})
-          </Text>
-        </TouchableOpacity>
-      </View>
-
+      {/* واجهة واحدة موحدة: إنشاء درس ديناميكي + الدروس المنشورة معاً */}
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {activeTab === 'upload' ? (
-          <View
-            style={[
-              styles.card,
-              { backgroundColor: C.bgCard, borderColor: C.border },
-            ]}
+        {/* 1. بطاقة درس جديد (قابلة للطي والفتح بلمسة واحدة) */}
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: C.bgCard, borderColor: C.border },
+          ]}
+        >
+          <TouchableOpacity
+            onPress={() => setComposerOpen((prev) => !prev)}
+            activeOpacity={0.75}
+            style={styles.cardHeader}
           >
-            <Text
-              style={[
-                styles.sectionTitle,
-                { color: C.text, fontSize: sf(15, fontScale) },
-              ]}
-            >
-              ✨ إعداد ونشر درس ذكي للطلاب
-            </Text>
-
-            <Text
-              style={[
-                styles.fieldLabel,
-                { color: C.textSecondary, fontSize: sf(12.5, fontScale) },
-              ]}
-            >
-              عنوان الدرس
-            </Text>
-            <TextInput
-              value={title}
-              onChangeText={setTitle}
-              placeholder="مثال: الجهاز الهضمي في الإنسان"
-              placeholderTextColor={C.textMuted}
-              textAlign="right"
-              style={[
-                styles.inputBox,
-                {
-                  backgroundColor: C.bgInput,
-                  borderColor: C.borderStrong,
-                  color: C.text,
-                  fontSize: sf(14, fontScale),
-                },
-              ]}
-            />
-
-            {/* نوع المادة المرفوعة */}
-            <Text
-              style={[
-                styles.fieldLabel,
-                { color: C.textSecondary, fontSize: sf(12.5, fontScale) },
-              ]}
-            >
-              طريقة رفع المادة
-            </Text>
-            <View style={styles.typeRow}>
-              {[
-                { id: 'text', label: 'نص مكتوب', icon: 'document-text-outline' },
-                { id: 'image', label: 'صور (متعددة)', icon: 'images-outline' },
-                { id: 'pdf', label: 'ملف PDF', icon: 'document-attach-outline' },
-              ].map((t) => {
-                const active = fileType === t.id;
-                return (
-                  <TouchableOpacity
-                    key={t.id}
-                    onPress={() => setFileType(t.id)}
-                    style={[
-                      styles.typeBtn,
-                      {
-                        backgroundColor: active ? teacherAccent : C.bgCardAlt,
-                        borderColor: active ? teacherAccent : C.border,
-                      },
-                    ]}
-                  >
-                    <Ionicons
-                      name={t.icon}
-                      size={16}
-                      color={active ? '#ffffff' : C.textSecondary}
-                    />
-                    <Text
-                      style={{
-                        color: active ? '#ffffff' : C.textSecondary,
-                        fontSize: sf(11.5, fontScale),
-                        fontWeight: '800',
-                      }}
-                    >
-                      {t.label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            {/* رفع صور متعددة */}
-            {fileType === 'image' && (
-              <View
-                style={[
-                  styles.mediaBox,
-                  { backgroundColor: C.bgCardAlt, borderColor: C.border },
-                ]}
-              >
-                <View style={styles.rowBtns}>
-                  <TouchableOpacity
-                    onPress={() => pickMultipleImages('create')}
-                    style={[
-                      styles.mediaActionBtn,
-                      { backgroundColor: C.accentIndigo },
-                    ]}
-                  >
-                    <Ionicons name="images" size={17} color="#ffffff" />
-                    <Text
-                      style={{
-                        color: '#ffffff',
-                        fontSize: sf(12.5, fontScale),
-                        fontWeight: '800',
-                      }}
-                    >
-                      {imagePreviews.length > 0
-                        ? '+ إضافة صورة أخرى'
-                        : 'اختيار صور من المعرض'}
-                    </Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    onPress={() => captureImageFromCamera('create')}
-                    style={[
-                      styles.mediaActionBtn,
-                      { backgroundColor: C.accentSky },
-                    ]}
-                  >
-                    <Ionicons name="camera" size={17} color="#ffffff" />
-                    <Text
-                      style={{
-                        color: '#ffffff',
-                        fontSize: sf(12.5, fontScale),
-                        fontWeight: '800',
-                      }}
-                    >
-                      تصوير بالكاميرا
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-
-                {imagePreviews.length > 0 && (
-                  <View style={{ gap: 8 }}>
-                    <Text
-                      style={{
-                        color: C.accentEmerald,
-                        fontSize: sf(12, fontScale),
-                        fontWeight: '800',
-                        textAlign: 'right',
-                      }}
-                    >
-                      🖼️ تم اختيار {imagePreviews.length} صورة — سيقوم الذكاء الاصطناعي بقراءتها جميعاً
-                    </Text>
-                    <ScrollView
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      contentContainerStyle={{ gap: 10 }}
-                    >
-                      {imagePreviews.map((imgUri, idx) => (
-                        <View key={idx} style={styles.thumbWrap}>
-                          <TouchableOpacity
-                            onPress={() => setZoomImageUri(imgUri)}
-                          >
-                            <Image
-                              source={{ uri: imgUri }}
-                              style={styles.thumbImg}
-                            />
-                          </TouchableOpacity>
-                          <TouchableOpacity
-                            onPress={() =>
-                              setImagePreviews((prev) =>
-                                prev.filter((_, i) => i !== idx)
-                              )
-                            }
-                            style={styles.thumbDelBtn}
-                          >
-                            <Ionicons name="close" size={14} color="#ffffff" />
-                          </TouchableOpacity>
-                          <View style={styles.thumbIndex}>
-                            <Text style={styles.thumbIndexText}>{idx + 1}</Text>
-                          </View>
-                        </View>
-                      ))}
-                    </ScrollView>
-                  </View>
-                )}
-              </View>
-            )}
-
-            {/* رفع ملف PDF */}
-            {fileType === 'pdf' && (
-              <View
-                style={[
-                  styles.mediaBox,
-                  { backgroundColor: C.bgCardAlt, borderColor: C.border },
-                ]}
-              >
-                <TouchableOpacity
-                  onPress={() => pickPdfDocument('create')}
-                  style={[
-                    styles.mediaActionBtn,
-                    { backgroundColor: C.accentAmber },
-                  ]}
-                >
-                  <Ionicons name="document-attach" size={18} color="#0f172a" />
-                  <Text
-                    style={{
-                      color: '#0f172a',
-                      fontSize: sf(13, fontScale),
-                      fontWeight: '900',
-                    }}
-                  >
-                    {pdfPreview ? 'تغيير ملف PDF' : 'اختيار ملف PDF من الجهاز'}
-                  </Text>
-                </TouchableOpacity>
-                {!!pdfPreview && (
-                  <View style={styles.attachedRow}>
-                    <TouchableOpacity
-                      onPress={() => {
-                        setPdfPreview(null);
-                        setFileName('');
-                      }}
-                    >
-                      <Ionicons
-                        name="trash-outline"
-                        size={18}
-                        color={C.accentRose}
-                      />
-                    </TouchableOpacity>
-                    <Text
-                      style={{
-                        color: C.accentEmerald,
-                        fontSize: sf(12.5, fontScale),
-                        fontWeight: '800',
-                        flex: 1,
-                        textAlign: 'right',
-                      }}
-                      numberOfLines={1}
-                    >
-                      📄 {fileName || 'ملف_الدرس.pdf'}
-                    </Text>
-                  </View>
-                )}
-              </View>
-            )}
-
-            {/* ملاحظات / نص الدرس */}
-            <Text
-              style={[
-                styles.fieldLabel,
-                { color: C.textSecondary, fontSize: sf(12.5, fontScale) },
-              ]}
-            >
-              {fileType === 'text'
-                ? 'محتوى وشرح الدرس'
-                : 'ملاحظات نصية إضافية للذكاء الاصطناعي (اختياري)'}
-            </Text>
-            <TextInput
-              value={rawText}
-              onChangeText={setRawText}
-              placeholder="اكتب شرح الدرس أو النقاط التي تود التركيز عليها..."
-              placeholderTextColor={C.textMuted}
-              multiline
-              numberOfLines={4}
-              textAlign="right"
-              textAlignVertical="top"
-              style={[
-                styles.textArea,
-                {
-                  backgroundColor: C.bgInput,
-                  borderColor: C.borderStrong,
-                  color: C.text,
-                  fontSize: sf(13.5, fontScale),
-                },
-              ]}
-            />
-
-            {/* التوجيه الصوتي للأستاذ (تسجيل مباشر أو رفع صوت) */}
             <View
               style={[
-                styles.mediaBox,
+                styles.collapsePill,
                 { backgroundColor: C.bgCardAlt, borderColor: C.border },
               ]}
             >
+              <Ionicons
+                name={composerOpen ? 'chevron-up' : 'add'}
+                size={16}
+                color={composerOpen ? C.textSecondary : teacherAccent}
+              />
+            </View>
+            <View style={styles.cardTitleRow}>
               <Text
-                style={{
-                  color: C.text,
-                  fontSize: sf(13, fontScale),
-                  fontWeight: '900',
-                  textAlign: 'right',
-                }}
+                style={[
+                  styles.sectionTitle,
+                  { color: C.text, fontSize: sf(14.5, fontScale) },
+                ]}
               >
-                🎙️ توجيه صوتي من الأستاذ (يستمع له الـ AI والطالب)
+                درس جديد
               </Text>
-              <View style={styles.rowBtns}>
+              <View
+                style={[
+                  styles.dotAccent,
+                  { backgroundColor: teacherAccent },
+                ]}
+              />
+            </View>
+          </TouchableOpacity>
+
+          {composerOpen && (
+            <View style={{ gap: 10 }}>
+              <TextInput
+                value={title}
+                onChangeText={setTitle}
+                placeholder="عنوان الدرس..."
+                placeholderTextColor={C.textMuted}
+                textAlign="right"
+                style={[
+                  styles.inputBox,
+                  {
+                    backgroundColor: C.bgInput,
+                    borderColor: C.borderStrong,
+                    color: C.text,
+                    fontSize: sf(13.5, fontScale),
+                  },
+                ]}
+              />
+
+              <TextInput
+                value={rawText}
+                onChangeText={setRawText}
+                placeholder="الشرح أو الملاحظات..."
+                placeholderTextColor={C.textMuted}
+                multiline
+                numberOfLines={3}
+                textAlign="right"
+                textAlignVertical="top"
+                style={[
+                  styles.textArea,
+                  {
+                    backgroundColor: C.bgInput,
+                    borderColor: C.borderStrong,
+                    color: C.text,
+                    fontSize: sf(13, fontScale),
+                  },
+                ]}
+              />
+
+              {/* شريط مرفقات سريع وسهل بسطر واحد */}
+              <View style={styles.attachBar}>
                 <TouchableOpacity
-                  onPress={handleToggleRecording}
+                  onPress={() => pickMultipleImages('create')}
                   style={[
-                    styles.mediaActionBtn,
+                    styles.attachChip,
                     {
-                      backgroundColor: recorderState.isRecording
-                        ? C.accentRose
-                        : C.accentPurple,
+                      backgroundColor:
+                        imagePreviews.length > 0
+                          ? C.badgeIndigoBg
+                          : C.bgCardAlt,
+                      borderColor:
+                        imagePreviews.length > 0 ? C.accentIndigo : C.border,
                     },
                   ]}
                 >
                   <Ionicons
-                    name={recorderState.isRecording ? 'stop-circle' : 'mic'}
-                    size={17}
-                    color="#ffffff"
+                    name="images-outline"
+                    size={16}
+                    color={
+                      imagePreviews.length > 0
+                        ? C.badgeIndigoText
+                        : C.textSecondary
+                    }
                   />
                   <Text
                     style={{
-                      color: '#ffffff',
-                      fontSize: sf(12, fontScale),
-                      fontWeight: '800',
+                      color:
+                        imagePreviews.length > 0
+                          ? C.badgeIndigoText
+                          : C.textSecondary,
+                      fontSize: sf(11.5, fontScale),
+                      fontWeight: '700',
                     }}
                   >
-                    {recorderState.isRecording
-                      ? `إيقاف (${recFormatted})`
-                      : 'تسجيل صوتي'}
+                    {imagePreviews.length > 0
+                      ? `صور (${imagePreviews.length})`
+                      : 'صور'}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={() => captureImageFromCamera('create')}
+                  style={[
+                    styles.attachIconOnly,
+                    { backgroundColor: C.bgCardAlt, borderColor: C.border },
+                  ]}
+                >
+                  <Ionicons
+                    name="camera-outline"
+                    size={17}
+                    color={C.accentSky}
+                  />
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={() => pickPdfDocument('create')}
+                  style={[
+                    styles.attachChip,
+                    {
+                      backgroundColor: pdfPreview ? C.badgeAmberBg : C.bgCardAlt,
+                      borderColor: pdfPreview ? C.accentAmber : C.border,
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name="document-text-outline"
+                    size={16}
+                    color={pdfPreview ? C.badgeAmberText : C.textSecondary}
+                  />
+                  <Text
+                    style={{
+                      color: pdfPreview ? C.badgeAmberText : C.textSecondary,
+                      fontSize: sf(11.5, fontScale),
+                      fontWeight: '700',
+                    }}
+                  >
+                    PDF
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={handleToggleRecording}
+                  style={[
+                    styles.attachChip,
+                    {
+                      backgroundColor: recorderState.isRecording
+                        ? C.accentRose
+                        : audioPreview
+                        ? C.badgeEmeraldBg
+                        : C.bgCardAlt,
+                      borderColor: recorderState.isRecording
+                        ? C.accentRose
+                        : audioPreview
+                        ? C.accentEmerald
+                        : C.border,
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name={recorderState.isRecording ? 'stop' : 'mic-outline'}
+                    size={16}
+                    color={
+                      recorderState.isRecording
+                        ? '#FFFFFF'
+                        : audioPreview
+                        ? C.badgeEmeraldText
+                        : C.textSecondary
+                    }
+                  />
+                  <Text
+                    style={{
+                      color: recorderState.isRecording
+                        ? '#FFFFFF'
+                        : audioPreview
+                        ? C.badgeEmeraldText
+                        : C.textSecondary,
+                      fontSize: sf(11.5, fontScale),
+                      fontWeight: '700',
+                    }}
+                  >
+                    {recorderState.isRecording ? recFormatted : 'صوت'}
                   </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
                   onPress={pickAudioDocument}
                   style={[
-                    styles.mediaActionBtn,
-                    { backgroundColor: C.bgCard, borderWidth: 1, borderColor: C.borderStrong },
+                    styles.attachIconOnly,
+                    { backgroundColor: C.bgCardAlt, borderColor: C.border },
                   ]}
                 >
-                  <Ionicons name="musical-notes" size={16} color={C.text} />
+                  <Ionicons
+                    name="musical-notes-outline"
+                    size={16}
+                    color={C.accentPurple}
+                  />
+                </TouchableOpacity>
+              </View>
+
+              {/* معاينات المرفقات تظهر ديناميكياً فقط عند الإضافة */}
+              {imagePreviews.length > 0 && (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: 8 }}
+                >
+                  {imagePreviews.map((imgUri, idx) => (
+                    <View key={idx} style={styles.thumbWrap}>
+                      <TouchableOpacity onPress={() => setZoomImageUri(imgUri)}>
+                        <Image
+                          source={{ uri: imgUri }}
+                          style={styles.thumbImg}
+                        />
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() =>
+                          setImagePreviews((prev) =>
+                            prev.filter((_, i) => i !== idx)
+                          )
+                        }
+                        style={styles.thumbDelBtn}
+                      >
+                        <Ionicons name="close" size={13} color="#FFFFFF" />
+                      </TouchableOpacity>
+                      <View style={styles.thumbIndex}>
+                        <Text style={styles.thumbIndexText}>{idx + 1}</Text>
+                      </View>
+                    </View>
+                  ))}
+                  <TouchableOpacity
+                    onPress={() => pickMultipleImages('create')}
+                    style={[
+                      styles.addMoreThumb,
+                      { backgroundColor: C.bgCardAlt, borderColor: C.border },
+                    ]}
+                  >
+                    <Ionicons name="add" size={22} color={C.accentIndigo} />
+                  </TouchableOpacity>
+                </ScrollView>
+              )}
+
+              {!!pdfPreview && (
+                <View
+                  style={[
+                    styles.attachedPillRow,
+                    { backgroundColor: C.bgCardAlt, borderColor: C.border },
+                  ]}
+                >
+                  <TouchableOpacity
+                    onPress={() => {
+                      setPdfPreview(null);
+                      setFileName('');
+                    }}
+                  >
+                    <Ionicons
+                      name="close-circle"
+                      size={18}
+                      color={C.accentRose}
+                    />
+                  </TouchableOpacity>
                   <Text
                     style={{
                       color: C.text,
                       fontSize: sf(12, fontScale),
-                      fontWeight: '800',
+                      fontWeight: '700',
+                      flex: 1,
+                      textAlign: 'right',
                     }}
+                    numberOfLines={1}
                   >
-                    رفع ملف صوت
+                    📄 {fileName || 'ملف_الدرس.pdf'}
                   </Text>
-                </TouchableOpacity>
-              </View>
+                </View>
+              )}
 
               {!!audioPreview && (
-                <View style={styles.attachedRow}>
+                <View
+                  style={[
+                    styles.attachedPillRow,
+                    { backgroundColor: C.bgCardAlt, borderColor: C.border },
+                  ]}
+                >
                   <TouchableOpacity
                     onPress={() => {
                       stopAllAudioAndSpeech();
@@ -939,7 +857,7 @@ export default function TeacherView({
                     }}
                   >
                     <Ionicons
-                      name="trash-outline"
+                      name="close-circle"
                       size={18}
                       color={C.accentRose}
                     />
@@ -953,17 +871,17 @@ export default function TeacherView({
                   >
                     <Ionicons
                       name={isPlayingAudio ? 'stop' : 'play'}
-                      size={15}
+                      size={14}
                       color={C.badgeEmeraldText}
                     />
                     <Text
                       style={{
                         color: C.badgeEmeraldText,
-                        fontSize: sf(12, fontScale),
+                        fontSize: sf(11.5, fontScale),
                         fontWeight: '800',
                       }}
                     >
-                      {isPlayingAudio ? 'إيقاف الصوت' : 'استماع للتسجيل'}
+                      {isPlayingAudio ? 'إيقاف' : 'استماع'}
                     </Text>
                   </TouchableOpacity>
                   <Text
@@ -975,236 +893,182 @@ export default function TeacherView({
                     }}
                     numberOfLines={1}
                   >
-                    🎧 {audioName}
+                    🎙️ {audioName || 'صوت'}
                   </Text>
                 </View>
               )}
-            </View>
 
-            {/* عدد الأسئلة المولدة */}
-            <View style={styles.qCountRow}>
-              <View style={styles.qChipsRow}>
-                {['5', '8', '10', '15'].map((n) => (
-                  <TouchableOpacity
-                    key={n}
-                    onPress={() => setQuestionCount(n)}
-                    style={[
-                      styles.qCountChip,
-                      {
-                        backgroundColor:
-                          questionCount === n ? C.accentIndigo : C.bgCardAlt,
-                        borderColor:
-                          questionCount === n ? C.accentIndigo : C.border,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        color: questionCount === n ? '#ffffff' : C.textSecondary,
-                        fontSize: sf(12.5, fontScale),
-                        fontWeight: '900',
-                      }}
+              {/* شريط عدد الأسئلة + زر النشر بسطر أنيق */}
+              <View style={styles.publishFooterRow}>
+                <TouchableOpacity
+                  onPress={handlePublishLesson}
+                  disabled={isAnalyzing}
+                  style={[
+                    styles.publishBtn,
+                    {
+                      backgroundColor: isAnalyzing
+                        ? C.borderStrong
+                        : teacherAccent,
+                    },
+                  ]}
+                >
+                  {isAnalyzing ? (
+                    <>
+                      <ActivityIndicator color="#FFFFFF" size="small" />
+                      <Text
+                        style={{
+                          color: '#FFFFFF',
+                          fontSize: sf(13, fontScale),
+                          fontWeight: '800',
+                        }}
+                      >
+                        جاري النشر...
+                      </Text>
+                    </>
+                  ) : (
+                    <>
+                      <Ionicons name="sparkles" size={16} color="#FFFFFF" />
+                      <Text
+                        style={{
+                          color: '#FFFFFF',
+                          fontSize: sf(13, fontScale),
+                          fontWeight: '800',
+                        }}
+                      >
+                        نشر الدرس
+                      </Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+
+                <View style={styles.qChipsRow}>
+                  {['5', '8', '10', '15'].map((n) => (
+                    <TouchableOpacity
+                      key={n}
+                      onPress={() => setQuestionCount(n)}
+                      style={[
+                        styles.qCountChip,
+                        {
+                          backgroundColor:
+                            questionCount === n ? C.accentIndigo : C.bgCardAlt,
+                          borderColor:
+                            questionCount === n ? C.accentIndigo : C.border,
+                        },
+                      ]}
                     >
-                      {n}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
+                      <Text
+                        style={{
+                          color:
+                            questionCount === n ? '#FFFFFF' : C.textSecondary,
+                          fontSize: sf(11.5, fontScale),
+                          fontWeight: '800',
+                        }}
+                      >
+                        {n}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
               </View>
-              <Text
-                style={{
-                  color: C.textSecondary,
-                  fontSize: sf(12.5, fontScale),
-                  fontWeight: '800',
-                }}
-              >
-                عدد أسئلة الكويز:
-              </Text>
             </View>
+          )}
+        </View>
 
-            {/* زر التحليل والنشر */}
-            <TouchableOpacity
-              onPress={handlePublishLesson}
-              disabled={isAnalyzing}
+        {/* 2. قائمة الدروس المنشورة في نفس الواجهة */}
+        <View style={styles.lessonsSection}>
+          <View style={styles.lessonsHeaderRow}>
+            <Text
+              style={{
+                color: C.textMuted,
+                fontSize: sf(12, fontScale),
+                fontWeight: '700',
+              }}
+            >
+              ({myLessons.length})
+            </Text>
+            <Text
+              style={{
+                color: C.text,
+                fontSize: sf(14.5, fontScale),
+                fontWeight: '800',
+              }}
+            >
+              الدروس
+            </Text>
+          </View>
+
+          {myLessons.length > 4 && (
+            <View
               style={[
-                styles.publishBtn,
-                {
-                  backgroundColor: isAnalyzing ? C.borderStrong : teacherAccent,
-                },
+                styles.searchRow,
+                { backgroundColor: C.bgCard, borderColor: C.border },
               ]}
             >
-              {isAnalyzing ? (
-                <>
-                  <ActivityIndicator color="#ffffff" size="small" />
-                  <Text
-                    style={{
-                      color: '#ffffff',
-                      fontSize: sf(14, fontScale),
-                      fontWeight: '900',
-                    }}
-                  >
-                    جاري التحليل بالذكاء الاصطناعي...
-                  </Text>
-                </>
-              ) : (
-                <>
-                  <Ionicons name="sparkles" size={19} color="#ffffff" />
-                  <Text
-                    style={{
-                      color: '#ffffff',
-                      fontSize: sf(14, fontScale),
-                      fontWeight: '900',
-                    }}
-                  >
-                    تحليل ونشر الدرس للطلاب
-                  </Text>
-                </>
+              {!!lessonSearch && (
+                <TouchableOpacity onPress={() => setLessonSearch('')}>
+                  <Ionicons name="close-circle" size={17} color={C.textMuted} />
+                </TouchableOpacity>
               )}
-            </TouchableOpacity>
-          </View>
-        ) : (
-          /* قائمة دروس الأستاذ المنشورة */
-          <View style={{ gap: 12 }}>
-            {myLessons.length === 0 ? (
-              <View
+              <TextInput
+                value={lessonSearch}
+                onChangeText={setLessonSearch}
+                placeholder="بحث في الدروس..."
+                placeholderTextColor={C.textMuted}
+                textAlign="right"
                 style={[
-                  styles.card,
-                  {
-                    backgroundColor: C.bgCard,
-                    borderColor: C.border,
-                    alignItems: 'center',
-                    paddingVertical: 30,
-                  },
+                  styles.searchInput,
+                  { color: C.text, fontSize: sf(13, fontScale) },
                 ]}
+              />
+              <Ionicons name="search" size={16} color={C.textMuted} />
+            </View>
+          )}
+
+          {visibleLessons.length === 0 ? (
+            <View
+              style={[
+                styles.emptyCard,
+                { backgroundColor: C.bgCard, borderColor: C.border },
+              ]}
+            >
+              <Ionicons name="book-outline" size={28} color={C.textMuted} />
+              <Text
+                style={{
+                  color: C.textMuted,
+                  fontSize: sf(12.5, fontScale),
+                  fontWeight: '600',
+                }}
               >
-                <Ionicons
-                  name="book-outline"
-                  size={38}
-                  color={C.textMuted}
-                />
-                <Text
-                  style={{
-                    color: C.textMuted,
-                    fontSize: sf(13.5, fontScale),
-                    fontWeight: '700',
-                  }}
+                لا توجد دروس بعد
+              </Text>
+            </View>
+          ) : (
+            visibleLessons.map((les) => {
+              const imgs = getLessonImagesList(les);
+              return (
+                <View
+                  key={les.id}
+                  style={[
+                    styles.lessonCard,
+                    { backgroundColor: C.bgCard, borderColor: C.border },
+                  ]}
                 >
-                  لم تقم برفع أي درس لهذه المادة بعد.
-                </Text>
-              </View>
-            ) : (
-              myLessons.map((les) => {
-                const imgs = getLessonImagesList(les);
-                return (
-                  <View
-                    key={les.id}
-                    style={[
-                      styles.card,
-                      { backgroundColor: C.bgCard, borderColor: C.border },
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        color: C.text,
-                        fontSize: sf(15, fontScale),
-                        fontWeight: '900',
-                        textAlign: 'right',
-                      }}
-                    >
-                      📘 {les.title}
-                    </Text>
-
-                    <View style={styles.lessonMetaRow}>
-                      <View
-                        style={[
-                          styles.metaPill,
-                          { backgroundColor: C.badgeIndigoBg },
-                        ]}
-                      >
-                        <Text
-                          style={{
-                            color: C.badgeIndigoText,
-                            fontSize: sf(11, fontScale),
-                            fontWeight: '800',
-                          }}
-                        >
-                          ❓ {(les.aiQuestions || []).length} سؤال
-                        </Text>
-                      </View>
-                      {imgs.length > 0 && (
-                        <View
-                          style={[
-                            styles.metaPill,
-                            { backgroundColor: C.badgeSkyBg },
-                          ]}
-                        >
-                          <Text
-                            style={{
-                              color: C.badgeSkyText,
-                              fontSize: sf(11, fontScale),
-                              fontWeight: '800',
-                            }}
-                          >
-                            🖼️ {imgs.length} صورة
-                          </Text>
-                        </View>
-                      )}
-                      {!!les.pdfPreview && (
-                        <View
-                          style={[
-                            styles.metaPill,
-                            { backgroundColor: C.badgeAmberBg },
-                          ]}
-                        >
-                          <Text
-                            style={{
-                              color: C.badgeAmberText,
-                              fontSize: sf(11, fontScale),
-                              fontWeight: '800',
-                            }}
-                          >
-                            📄 PDF
-                          </Text>
-                        </View>
-                      )}
-                      {!!les.audioPreview && (
-                        <View
-                          style={[
-                            styles.metaPill,
-                            { backgroundColor: C.badgeEmeraldBg },
-                          ]}
-                        >
-                          <Text
-                            style={{
-                              color: C.badgeEmeraldText,
-                              fontSize: sf(11, fontScale),
-                              fontWeight: '800',
-                            }}
-                          >
-                            🎙️ صوت الأستاذ
-                          </Text>
-                        </View>
-                      )}
-                    </View>
-
-                    <View style={styles.rowBtns}>
+                  <View style={styles.lessonTopRow}>
+                    <View style={styles.lessonIcons}>
                       <TouchableOpacity
                         onPress={() => {
-                          Alert.alert(
-                            'حذف الدرس',
-                            `هل تريد حذف درس "${les.title}"؟`,
-                            [
-                              { text: 'إلغاء', style: 'cancel' },
-                              {
-                                text: 'حذف',
-                                style: 'destructive',
-                                onPress: () => deleteLesson(les.id),
-                              },
-                            ]
-                          );
+                          Alert.alert('حذف الدرس', `حذف "${les.title}"؟`, [
+                            { text: 'إلغاء', style: 'cancel' },
+                            {
+                              text: 'حذف',
+                              style: 'destructive',
+                              onPress: () => deleteLesson(les.id),
+                            },
+                          ]);
                         }}
                         style={[
-                          styles.lessonActionBtn,
-                          { backgroundColor: C.badgeRoseBg, flex: 0.65 },
+                          styles.miniIconBtn,
+                          { backgroundColor: C.badgeRoseBg },
                         ]}
                       >
                         <Ionicons
@@ -1212,21 +1076,12 @@ export default function TeacherView({
                           size={15}
                           color={C.accentRose}
                         />
-                        <Text
-                          style={{
-                            color: C.badgeRoseText,
-                            fontSize: sf(11.5, fontScale),
-                            fontWeight: '800',
-                          }}
-                        >
-                          حذف
-                        </Text>
                       </TouchableOpacity>
 
                       <TouchableOpacity
                         onPress={() => openEditLessonModal(les)}
                         style={[
-                          styles.lessonActionBtn,
+                          styles.miniIconBtn,
                           { backgroundColor: C.badgeAmberBg },
                         ]}
                       >
@@ -1235,45 +1090,106 @@ export default function TeacherView({
                           size={15}
                           color={C.badgeAmberText}
                         />
-                        <Text
-                          style={{
-                            color: C.badgeAmberText,
-                            fontSize: sf(11.5, fontScale),
-                            fontWeight: '800',
-                          }}
-                        >
-                          تعديل
-                        </Text>
                       </TouchableOpacity>
 
                       <TouchableOpacity
                         onPress={() => setPreviewLessonId(les.id)}
                         style={[
-                          styles.lessonActionBtn,
-                          { backgroundColor: C.accentIndigo, flex: 1.2 },
+                          styles.viewBtn,
+                          { backgroundColor: C.accentIndigo },
                         ]}
                       >
-                        <Ionicons name="eye-outline" size={15} color="#ffffff" />
+                        <Ionicons name="eye-outline" size={14} color="#FFFFFF" />
                         <Text
                           style={{
-                            color: '#ffffff',
+                            color: '#FFFFFF',
                             fontSize: sf(11.5, fontScale),
-                            fontWeight: '900',
+                            fontWeight: '800',
                           }}
                         >
-                          معاينة الـ AI والأسئلة
+                          عرض
                         </Text>
                       </TouchableOpacity>
                     </View>
+
+                    <View style={{ flex: 1, alignItems: 'flex-end', gap: 5 }}>
+                      <Text
+                        style={{
+                          color: C.text,
+                          fontSize: sf(14, fontScale),
+                          fontWeight: '800',
+                          textAlign: 'right',
+                        }}
+                        numberOfLines={2}
+                      >
+                        {les.title}
+                      </Text>
+                      <View style={styles.lessonMetaRow}>
+                        <Text
+                          style={[
+                            styles.metaPill,
+                            {
+                              backgroundColor: C.badgeIndigoBg,
+                              color: C.badgeIndigoText,
+                              fontSize: sf(10.5, fontScale),
+                            },
+                          ]}
+                        >
+                          {(les.aiQuestions || []).length} أسئلة
+                        </Text>
+                        {imgs.length > 0 && (
+                          <Text
+                            style={[
+                              styles.metaPill,
+                              {
+                                backgroundColor: C.badgeSkyBg,
+                                color: C.badgeSkyText,
+                                fontSize: sf(10.5, fontScale),
+                              },
+                            ]}
+                          >
+                            {imgs.length} صور
+                          </Text>
+                        )}
+                        {!!les.pdfPreview && (
+                          <Text
+                            style={[
+                              styles.metaPill,
+                              {
+                                backgroundColor: C.badgeAmberBg,
+                                color: C.badgeAmberText,
+                                fontSize: sf(10.5, fontScale),
+                              },
+                            ]}
+                          >
+                            PDF
+                          </Text>
+                        )}
+                        {!!les.audioPreview && (
+                          <Text
+                            style={[
+                              styles.metaPill,
+                              {
+                                backgroundColor: C.badgeEmeraldBg,
+                                color: C.badgeEmeraldText,
+                                fontSize: sf(10.5, fontScale),
+                              },
+                            ]}
+                          >
+                            صوت
+                          </Text>
+                        )}
+                      </View>
+                    </View>
                   </View>
-                );
-              })
-            )}
-          </View>
-        )}
+                </View>
+              );
+            })
+          )}
+        </View>
       </ScrollView>
 
-      {/* نافذة معاينة الـ AI وإدارة الأسئلة */}
+      {/* نافذة عرض الدرس والأسئلة */}
       <Modal
         visible={!!previewLesson}
         animationType="slide"
@@ -1306,22 +1222,21 @@ export default function TeacherView({
             <Text
               style={{
                 color: C.text,
-                fontSize: sf(15, fontScale),
-                fontWeight: '900',
+                fontSize: sf(14.5, fontScale),
+                fontWeight: '800',
                 flex: 1,
                 textAlign: 'right',
                 marginRight: 10,
               }}
               numberOfLines={1}
             >
-              معاينة: {previewLesson?.title}
+              {previewLesson?.title}
             </Text>
           </View>
 
           <ScrollView contentContainerStyle={styles.scrollContent}>
             {previewLesson && (
-              <View style={{ gap: 14 }}>
-                {/* صوت الأستاذ إن وجد */}
+              <View style={{ gap: 12 }}>
                 {!!previewLesson.audioPreview && (
                   <TouchableOpacity
                     onPress={() =>
@@ -1334,57 +1249,38 @@ export default function TeacherView({
                   >
                     <Ionicons
                       name={isPlayingAudio ? 'stop-circle' : 'play-circle'}
-                      size={20}
-                      color="#ffffff"
+                      size={19}
+                      color="#FFFFFF"
                     />
                     <Text
                       style={{
-                        color: '#ffffff',
-                        fontSize: sf(13.5, fontScale),
-                        fontWeight: '900',
+                        color: '#FFFFFF',
+                        fontSize: sf(13, fontScale),
+                        fontWeight: '800',
                       }}
                     >
-                      {isPlayingAudio
-                        ? 'إيقاف تسجيل الأستاذ'
-                        : '🎧 الاستماع إلى توجيه الأستاذ الصوتي'}
+                      {isPlayingAudio ? 'إيقاف الصوت' : 'تشغيل التسجيل'}
                     </Text>
                   </TouchableOpacity>
                 )}
 
-                {/* صور الدرس المتعددة */}
                 {getLessonImagesList(previewLesson).length > 0 && (
-                  <View
-                    style={[
-                      styles.card,
-                      { backgroundColor: C.bgCard, borderColor: C.border },
-                    ]}
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={{ gap: 10 }}
                   >
-                    <Text
-                      style={[
-                        styles.sectionTitle,
-                        { color: C.text, fontSize: sf(13.5, fontScale) },
-                      ]}
-                    >
-                      🖼️ صور الدرس ({getLessonImagesList(previewLesson).length})
-                    </Text>
-                    <ScrollView
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      contentContainerStyle={{ gap: 10 }}
-                    >
-                      {getLessonImagesList(previewLesson).map((uri, i) => (
-                        <TouchableOpacity
-                          key={i}
-                          onPress={() => setZoomImageUri(uri)}
-                        >
-                          <Image source={{ uri }} style={styles.previewImg} />
-                        </TouchableOpacity>
-                      ))}
-                    </ScrollView>
-                  </View>
+                    {getLessonImagesList(previewLesson).map((uri, i) => (
+                      <TouchableOpacity
+                        key={i}
+                        onPress={() => setZoomImageUri(uri)}
+                      >
+                        <Image source={{ uri }} style={styles.previewImg} />
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
                 )}
 
-                {/* ملف PDF */}
                 {!!previewLesson.pdfPreview && (
                   <TouchableOpacity
                     onPress={() => handleOpenPdfNative(previewLesson.pdfPreview)}
@@ -1395,22 +1291,21 @@ export default function TeacherView({
                   >
                     <Ionicons
                       name="document-text"
-                      size={18}
+                      size={17}
                       color={C.badgeAmberText}
                     />
                     <Text
                       style={{
                         color: C.badgeAmberText,
                         fontSize: sf(13, fontScale),
-                        fontWeight: '900',
+                        fontWeight: '800',
                       }}
                     >
-                      📄 فتح ملف PDF ({previewLesson.fileName || 'الدرس.pdf'})
+                      فتح PDF
                     </Text>
                   </TouchableOpacity>
                 )}
 
-                {/* الملخص الذكي */}
                 <View
                   style={[
                     styles.card,
@@ -1420,10 +1315,10 @@ export default function TeacherView({
                   <Text
                     style={[
                       styles.sectionTitle,
-                      { color: C.accentIndigo, fontSize: sf(14, fontScale) },
+                      { color: C.accentIndigo, fontSize: sf(13.5, fontScale) },
                     ]}
                   >
-                    ✨ الملخص الذكي
+                    الملخص
                   </Text>
                   <Text
                     style={{
@@ -1435,23 +1330,21 @@ export default function TeacherView({
                   >
                     {previewLesson.aiSummary}
                   </Text>
-
                   {(previewLesson.aiKeyPoints || []).map((pt, i) => (
                     <Text
                       key={i}
                       style={{
                         color: C.textSecondary,
-                        fontSize: sf(13, fontScale),
+                        fontSize: sf(12.5, fontScale),
                         textAlign: 'right',
                         lineHeight: sf(20, fontScale),
                       }}
                     >
-                      {pt}
+                      • {pt}
                     </Text>
                   ))}
                 </View>
 
-                {/* أسئلة الاختبار مع إمكانية الإضافة والتعديل والحذف */}
                 <View
                   style={[
                     styles.card,
@@ -1475,25 +1368,25 @@ export default function TeacherView({
                         { backgroundColor: C.accentEmerald },
                       ]}
                     >
-                      <Ionicons name="add" size={16} color="#ffffff" />
+                      <Ionicons name="add" size={15} color="#FFFFFF" />
                       <Text
                         style={{
-                          color: '#ffffff',
+                          color: '#FFFFFF',
                           fontSize: sf(11.5, fontScale),
-                          fontWeight: '900',
+                          fontWeight: '800',
                         }}
                       >
-                        إضافة سؤال
+                        سؤال
                       </Text>
                     </TouchableOpacity>
                     <Text
                       style={{
                         color: C.text,
-                        fontSize: sf(14, fontScale),
-                        fontWeight: '900',
+                        fontSize: sf(13.5, fontScale),
+                        fontWeight: '800',
                       }}
                     >
-                      ❓ أسئلة الدرس ({(previewLesson.aiQuestions || []).length})
+                      الأسئلة ({(previewLesson.aiQuestions || []).length})
                     </Text>
                   </View>
 
@@ -1506,7 +1399,7 @@ export default function TeacherView({
                       ]}
                     >
                       <View style={styles.qItemTop}>
-                        <View style={{ flexDirection: 'row', gap: 6 }}>
+                        <View style={{ flexDirection: 'row', gap: 5 }}>
                           <TouchableOpacity
                             onPress={() => handleDeleteQuestion(idx)}
                             style={[
@@ -1541,7 +1434,7 @@ export default function TeacherView({
                           style={{
                             color: C.text,
                             fontSize: sf(13, fontScale),
-                            fontWeight: '800',
+                            fontWeight: '700',
                             flex: 1,
                             textAlign: 'right',
                           }}
@@ -1558,11 +1451,11 @@ export default function TeacherView({
                                 ? C.accentEmerald
                                 : C.textMuted,
                             fontSize: sf(12, fontScale),
-                            fontWeight: oi === q.correctIndex ? '900' : '600',
+                            fontWeight: oi === q.correctIndex ? '800' : '500',
                             textAlign: 'right',
                           }}
                         >
-                          {oi === q.correctIndex ? '✅ ' : '• '}
+                          {oi === q.correctIndex ? '✓ ' : '• '}
                           {opt}
                         </Text>
                       ))}
@@ -1575,7 +1468,7 @@ export default function TeacherView({
         </SafeAreaView>
       </Modal>
 
-      {/* نافذة تعديل/إضافة سؤال */}
+      {/* نافذة إضافة / تعديل سؤال */}
       <Modal
         visible={qDraft !== null}
         transparent
@@ -1604,12 +1497,12 @@ export default function TeacherView({
                 <Text
                   style={{
                     color: C.text,
-                    fontSize: sf(15, fontScale),
-                    fontWeight: '900',
+                    fontSize: sf(14.5, fontScale),
+                    fontWeight: '800',
                     textAlign: 'right',
                   }}
                 >
-                  {editingQIdx === -1 ? '➕ سؤال جديد' : '✏️ تعديل السؤال'}
+                  {editingQIdx === -1 ? 'سؤال جديد' : 'تعديل السؤال'}
                 </Text>
                 <TextInput
                   value={qDraft.question}
@@ -1644,9 +1537,9 @@ export default function TeacherView({
                     >
                       <Ionicons
                         name="checkmark"
-                        size={16}
+                        size={15}
                         color={
-                          qDraft.correctIndex === oi ? '#ffffff' : C.textMuted
+                          qDraft.correctIndex === oi ? '#FFFFFF' : C.textMuted
                         }
                       />
                     </TouchableOpacity>
@@ -1676,22 +1569,6 @@ export default function TeacherView({
                     />
                   </View>
                 ))}
-                <TextInput
-                  value={qDraft.explanation || ''}
-                  onChangeText={(v) => setQDraft({ ...qDraft, explanation: v })}
-                  placeholder="التوضيح العلمي للإجابة..."
-                  placeholderTextColor={C.textMuted}
-                  textAlign="right"
-                  style={[
-                    styles.inputBox,
-                    {
-                      backgroundColor: C.bgInput,
-                      borderColor: C.borderStrong,
-                      color: C.text,
-                      fontSize: sf(13, fontScale),
-                    },
-                  ]}
-                />
                 <View style={styles.rowBtns}>
                   <TouchableOpacity
                     onPress={() => {
@@ -1722,12 +1599,12 @@ export default function TeacherView({
                   >
                     <Text
                       style={{
-                        color: '#ffffff',
+                        color: '#FFFFFF',
                         fontSize: sf(13, fontScale),
-                        fontWeight: '900',
+                        fontWeight: '800',
                       }}
                     >
-                      حفظ السؤال
+                      حفظ
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -1737,7 +1614,7 @@ export default function TeacherView({
         </View>
       </Modal>
 
-      {/* نافذة تعديل تفاصيل الدرس وصوره المتعددة */}
+      {/* نافذة تعديل الدرس */}
       <Modal
         visible={!!editLesson}
         transparent
@@ -1757,16 +1634,16 @@ export default function TeacherView({
           >
             <View style={styles.qHeaderRow}>
               <TouchableOpacity onPress={() => setEditLesson(null)}>
-                <Ionicons name="close" size={22} color={C.textMuted} />
+                <Ionicons name="close" size={21} color={C.textMuted} />
               </TouchableOpacity>
               <Text
                 style={{
                   color: C.text,
-                  fontSize: sf(15, fontScale),
-                  fontWeight: '900',
+                  fontSize: sf(14.5, fontScale),
+                  fontWeight: '800',
                 }}
               >
-                ✏️ تعديل الدرس
+                تعديل الدرس
               </Text>
             </View>
 
@@ -1774,17 +1651,11 @@ export default function TeacherView({
               showsVerticalScrollIndicator={false}
               contentContainerStyle={{ gap: 10 }}
             >
-              <Text
-                style={[
-                  styles.fieldLabel,
-                  { color: C.textSecondary, fontSize: sf(12, fontScale) },
-                ]}
-              >
-                عنوان الدرس
-              </Text>
               <TextInput
                 value={editTitle}
                 onChangeText={setEditTitle}
+                placeholder="العنوان"
+                placeholderTextColor={C.textMuted}
                 textAlign="right"
                 style={[
                   styles.inputBox,
@@ -1797,49 +1668,71 @@ export default function TeacherView({
                 ]}
               />
 
-              <Text
-                style={[
-                  styles.fieldLabel,
-                  { color: C.textSecondary, fontSize: sf(12, fontScale) },
-                ]}
-              >
-                صور الدرس ({editImages.length})
-              </Text>
               <View style={styles.rowBtns}>
                 <TouchableOpacity
                   onPress={() => pickMultipleImages('edit')}
                   style={[
                     styles.mediaActionBtn,
-                    { backgroundColor: C.accentIndigo },
+                    { backgroundColor: C.badgeIndigoBg },
                   ]}
                 >
-                  <Ionicons name="images" size={16} color="#ffffff" />
+                  <Ionicons
+                    name="images-outline"
+                    size={16}
+                    color={C.badgeIndigoText}
+                  />
                   <Text
                     style={{
-                      color: '#ffffff',
+                      color: C.badgeIndigoText,
                       fontSize: sf(12, fontScale),
                       fontWeight: '800',
                     }}
                   >
-                    + إضافة صور
+                    + صور
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() => captureImageFromCamera('edit')}
                   style={[
                     styles.mediaActionBtn,
-                    { backgroundColor: C.accentSky },
+                    { backgroundColor: C.badgeSkyBg },
                   ]}
                 >
-                  <Ionicons name="camera" size={16} color="#ffffff" />
+                  <Ionicons
+                    name="camera-outline"
+                    size={16}
+                    color={C.badgeSkyText}
+                  />
                   <Text
                     style={{
-                      color: '#ffffff',
+                      color: C.badgeSkyText,
                       fontSize: sf(12, fontScale),
                       fontWeight: '800',
                     }}
                   >
                     كاميرا
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => pickPdfDocument('edit')}
+                  style={[
+                    styles.mediaActionBtn,
+                    { backgroundColor: C.badgeAmberBg },
+                  ]}
+                >
+                  <Ionicons
+                    name="document-text-outline"
+                    size={16}
+                    color={C.badgeAmberText}
+                  />
+                  <Text
+                    style={{
+                      color: C.badgeAmberText,
+                      fontSize: sf(12, fontScale),
+                      fontWeight: '800',
+                    }}
+                  >
+                    PDF
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -1861,24 +1754,18 @@ export default function TeacherView({
                         }
                         style={styles.thumbDelBtn}
                       >
-                        <Ionicons name="close" size={13} color="#ffffff" />
+                        <Ionicons name="close" size={13} color="#FFFFFF" />
                       </TouchableOpacity>
                     </View>
                   ))}
                 </ScrollView>
               )}
 
-              <Text
-                style={[
-                  styles.fieldLabel,
-                  { color: C.textSecondary, fontSize: sf(12, fontScale) },
-                ]}
-              >
-                محتوى الدرس النصي
-              </Text>
               <TextInput
-                value={editRawText}
-                onChangeText={setEditRawText}
+                value={editSummary}
+                onChangeText={setEditSummary}
+                placeholder="الملخص..."
+                placeholderTextColor={C.textMuted}
                 multiline
                 numberOfLines={3}
                 textAlign="right"
@@ -1894,17 +1781,11 @@ export default function TeacherView({
                 ]}
               />
 
-              <Text
-                style={[
-                  styles.fieldLabel,
-                  { color: C.textSecondary, fontSize: sf(12, fontScale) },
-                ]}
-              >
-                الملخص الذكي
-              </Text>
               <TextInput
-                value={editSummary}
-                onChangeText={setEditSummary}
+                value={editRawText}
+                onChangeText={setEditRawText}
+                placeholder="النص..."
+                placeholderTextColor={C.textMuted}
                 multiline
                 numberOfLines={3}
                 textAlign="right"
@@ -1925,22 +1806,21 @@ export default function TeacherView({
               onPress={handleSaveLessonEdits}
               style={[styles.primaryBtn, { backgroundColor: C.accentEmerald }]}
             >
-              <Ionicons name="save-outline" size={17} color="#ffffff" />
               <Text
                 style={{
-                  color: '#ffffff',
+                  color: '#FFFFFF',
                   fontSize: sf(13.5, fontScale),
-                  fontWeight: '900',
+                  fontWeight: '800',
                 }}
               >
-                حفظ التعديلات
+                حفظ
               </Text>
             </TouchableOpacity>
           </View>
         </View>
       </Modal>
 
-      {/* نافذة إعدادات ملف الأستاذ */}
+      {/* نافذة إعدادات الأستاذ */}
       <Modal
         visible={showProfileModal}
         transparent
@@ -1956,16 +1836,16 @@ export default function TeacherView({
           >
             <View style={styles.qHeaderRow}>
               <TouchableOpacity onPress={() => setShowProfileModal(false)}>
-                <Ionicons name="close" size={22} color={C.textMuted} />
+                <Ionicons name="close" size={21} color={C.textMuted} />
               </TouchableOpacity>
               <Text
                 style={{
                   color: C.text,
-                  fontSize: sf(15, fontScale),
-                  fontWeight: '900',
+                  fontSize: sf(14.5, fontScale),
+                  fontWeight: '800',
                 }}
               >
-                ⚙️ إعدادات حساب الأستاذ
+                الإعدادات
               </Text>
             </View>
 
@@ -1987,7 +1867,7 @@ export default function TeacherView({
                     },
                   ]}
                 >
-                  <Text style={{ fontSize: 20 }}>{ic}</Text>
+                  <Text style={{ fontSize: 19 }}>{ic}</Text>
                 </TouchableOpacity>
               ))}
             </ScrollView>
@@ -2002,7 +1882,7 @@ export default function TeacherView({
                     {
                       backgroundColor: val.swatch,
                       borderWidth: profColor === key ? 3 : 0,
-                      borderColor: '#ffffff',
+                      borderColor: '#FFFFFF',
                     },
                   ]}
                 />
@@ -2012,7 +1892,7 @@ export default function TeacherView({
             <TextInput
               value={profName}
               onChangeText={setProfName}
-              placeholder="اسم الأستاذ"
+              placeholder="الاسم"
               placeholderTextColor={C.textMuted}
               textAlign="right"
               style={[
@@ -2028,7 +1908,7 @@ export default function TeacherView({
             <TextInput
               value={profPass}
               onChangeText={setProfPass}
-              placeholder="الرمز السري"
+              placeholder="الرمز"
               placeholderTextColor={C.textMuted}
               textAlign="right"
               style={[
@@ -2048,12 +1928,12 @@ export default function TeacherView({
             >
               <Text
                 style={{
-                  color: '#ffffff',
+                  color: '#FFFFFF',
                   fontSize: sf(13.5, fontScale),
-                  fontWeight: '900',
+                  fontWeight: '800',
                 }}
               >
-                حفظ التغييرات
+                حفظ
               </Text>
             </TouchableOpacity>
           </View>
@@ -2083,7 +1963,7 @@ export default function TeacherView({
             onPress={() => setZoomImageUri(null)}
             style={styles.zoomCloseBtn}
           >
-            <Ionicons name="close" size={24} color="#ffffff" />
+            <Ionicons name="close" size={24} color="#FFFFFF" />
           </TouchableOpacity>
         </TouchableOpacity>
       </Modal>
@@ -2097,7 +1977,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingVertical: 11,
     borderBottomWidth: 1,
   },
@@ -2108,9 +1988,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   teacherAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
+    width: 38,
+    height: 38,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2122,133 +2002,145 @@ const styles = StyleSheet.create({
   iconBtn: {
     width: 35,
     height: 35,
-    borderRadius: 18,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tabsBar: {
-    flexDirection: 'row-reverse',
-    padding: 10,
-    gap: 8,
-    borderBottomWidth: 1,
-  },
-  topTab: {
-    flex: 1,
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    borderRadius: 14,
-  },
-  scrollContent: { padding: 16, paddingBottom: 34 },
-  card: {
-    borderRadius: 24,
-    borderWidth: 1,
+  scrollContent: {
     padding: 16,
+    paddingBottom: 32,
+    gap: 14,
+  },
+  card: {
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 14,
     gap: 11,
     ...APPLE_CARD_SHADOW,
   },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  cardTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  dotAccent: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  collapsePill: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   sectionTitle: { fontWeight: '800', textAlign: 'right' },
-  fieldLabel: { fontWeight: '700', textAlign: 'right', marginTop: 2 },
   inputBox: {
     borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 13,
-    paddingVertical: 11,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     fontWeight: '600',
   },
   textArea: {
     borderWidth: 1,
-    borderRadius: 14,
-    padding: 13,
-    minHeight: 88,
-    fontWeight: '600',
+    borderRadius: 12,
+    padding: 12,
+    minHeight: 74,
+    fontWeight: '500',
   },
-  typeRow: {
+  attachBar: {
     flexDirection: 'row-reverse',
+    alignItems: 'center',
     gap: 6,
   },
-  typeBtn: {
+  attachChip: {
     flex: 1,
     flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    paddingVertical: 10,
-    borderRadius: 12,
+    height: 38,
+    borderRadius: 11,
     borderWidth: 1,
   },
-  mediaBox: {
-    borderRadius: 15,
+  attachIconOnly: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
     borderWidth: 1,
-    padding: 12,
-    gap: 10,
-  },
-  rowBtns: {
-    flexDirection: 'row-reverse',
-    gap: 8,
-  },
-  mediaActionBtn: {
-    flex: 1,
-    flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 11,
-    borderRadius: 12,
   },
-  thumbWrap: {
-    position: 'relative',
-  },
-  thumbImg: {
-    width: 82,
-    height: 82,
-    borderRadius: 12,
-  },
+  thumbWrap: { position: 'relative' },
+  thumbImg: { width: 72, height: 72, borderRadius: 12 },
   thumbDelBtn: {
     position: 'absolute',
-    top: 4,
-    right: 4,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    top: 3,
+    right: 3,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
     backgroundColor: 'rgba(239,68,68,0.92)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   thumbIndex: {
     position: 'absolute',
-    bottom: 4,
-    left: 4,
-    backgroundColor: 'rgba(15,23,42,0.8)',
-    borderRadius: 8,
-    paddingHorizontal: 6,
+    bottom: 3,
+    left: 3,
+    backgroundColor: 'rgba(15,23,42,0.75)',
+    borderRadius: 6,
+    paddingHorizontal: 5,
     paddingVertical: 1,
   },
-  thumbIndexText: { color: '#fff', fontSize: 10, fontWeight: '900' },
-  attachedRow: {
+  thumbIndexText: { color: '#fff', fontSize: 10, fontWeight: '800' },
+  addMoreThumb: {
+    width: 72,
+    height: 72,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  attachedPillRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 11,
+    borderWidth: 1,
   },
   playChip: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 10,
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 9,
   },
-  qCountRow: {
+  publishFooterRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
+    marginTop: 2,
   },
-  qChipsRow: { flexDirection: 'row', gap: 6 },
+  qChipsRow: {
+    flexDirection: 'row',
+    gap: 5,
+  },
   qCountChip: {
-    minWidth: 38,
+    width: 32,
     height: 36,
     borderRadius: 10,
     borderWidth: 1,
@@ -2256,46 +2148,95 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   publishBtn: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 14,
-    borderRadius: 16,
-    marginTop: 4,
-  },
-  lessonMetaRow: {
-    flexDirection: 'row-reverse',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  metaPill: {
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 9,
-  },
-  lessonActionBtn: {
     flex: 1,
     flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
-    paddingVertical: 10,
+    gap: 6,
+    height: 40,
     borderRadius: 12,
+  },
+  lessonsSection: {
+    gap: 10,
+  },
+  lessonsHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 6,
+    paddingHorizontal: 2,
+  },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 13,
+    paddingHorizontal: 12,
+    height: 42,
+    ...APPLE_SOFT_SHADOW,
+  },
+  searchInput: { flex: 1, paddingVertical: 6, fontWeight: '600' },
+  emptyCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    paddingVertical: 24,
+    alignItems: 'center',
+    gap: 6,
+  },
+  lessonCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 13,
+    ...APPLE_SOFT_SHADOW,
+  },
+  lessonTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  lessonIcons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  miniIconBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  viewBtn: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 11,
+    height: 32,
+    borderRadius: 10,
+  },
+  lessonMetaRow: {
+    flexDirection: 'row-reverse',
+    flexWrap: 'wrap',
+    gap: 5,
+  },
+  metaPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 7,
+    fontWeight: '700',
+    overflow: 'hidden',
   },
   primaryBtn: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 12,
-    borderRadius: 14,
+    paddingVertical: 11,
+    borderRadius: 12,
   },
-  previewImg: {
-    width: 150,
-    height: 150,
-    borderRadius: 14,
-  },
+  previewImg: { width: 140, height: 140, borderRadius: 13 },
   qHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2303,15 +2244,15 @@ const styles = StyleSheet.create({
   },
   qItem: {
     borderWidth: 1,
-    borderRadius: 14,
-    padding: 11,
-    gap: 5,
+    borderRadius: 13,
+    padding: 10,
+    gap: 4,
   },
   qItemTop: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 8,
-    marginBottom: 4,
+    marginBottom: 3,
   },
   miniBtn: {
     width: 28,
@@ -2328,11 +2269,24 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     width: '100%',
-    maxWidth: 400,
+    maxWidth: 390,
     borderRadius: 22,
     borderWidth: 1,
     padding: 16,
     gap: 10,
+  },
+  rowBtns: {
+    flexDirection: 'row-reverse',
+    gap: 8,
+  },
+  mediaActionBtn: {
+    flex: 1,
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 10,
+    borderRadius: 11,
   },
   optEditRow: {
     flexDirection: 'row',
@@ -2340,16 +2294,16 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   correctToggle: {
-    width: 34,
-    height: 34,
+    width: 32,
+    height: 32,
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   emojiPickBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: 38,
+    height: 38,
+    borderRadius: 11,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -2360,9 +2314,9 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   colorSwatch: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
   },
   zoomOverlay: {
     flex: 1,
@@ -2371,10 +2325,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 16,
   },
-  zoomImage: {
-    width: '100%',
-    height: '82%',
-  },
+  zoomImage: { width: '100%', height: '82%' },
   zoomCloseBtn: {
     position: 'absolute',
     top: 46,
