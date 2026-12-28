@@ -46,9 +46,6 @@ export default function AdminView({
   const C = getThemePalette(theme);
   const [activeTab, setActiveTab] = useState('schools'); // 'schools' | 'students'
 
-  // فتح/إغلاق نماذج الإضافة ديناميكياً لتقليل الزحام
-  const [openForm, setOpenForm] = useState(null); // null | 'school' | 'stage' | 'subject'
-
   const [schoolName, setSchoolName] = useState('');
   const [schoolCity, setSchoolCity] = useState('');
   const [selectedSchoolId, setSelectedSchoolId] = useState(
@@ -91,7 +88,6 @@ export default function AdminView({
   const pendingStudents = students.filter((s) => s.status === 'pending');
   const approvedStudents = students.filter((s) => s.status === 'approved');
 
-  // بحث ذكي جزئي ومشابه لأسماء الطلاب
   const filteredApprovedStudents = useMemo(() => {
     const query = normalizeStudentName(studentSearch);
     if (!query) return approvedStudents;
@@ -108,17 +104,12 @@ export default function AdminView({
   const getStageName = (id) =>
     stages.find((st) => st.id === id)?.name || 'غير محدد';
 
-  const toggleForm = (key) => {
-    setOpenForm((prev) => (prev === key ? null : key));
-  };
-
   const handleAddSchool = () => {
     if (!schoolName.trim()) return;
     const created = addSchool({ name: schoolName, city: schoolCity || 'العراق' });
     setSelectedSchoolId(created.id);
     setSchoolName('');
     setSchoolCity('');
-    setOpenForm(null);
   };
 
   const handleAddStage = () => {
@@ -126,7 +117,6 @@ export default function AdminView({
     const created = addStage({ schoolId: activeSchoolId, name: stageName });
     setSelectedStageId(created.id);
     setStageName('');
-    setOpenForm(null);
   };
 
   const handleAddSubject = () => {
@@ -137,7 +127,7 @@ export default function AdminView({
       !teacherUser.trim() ||
       !teacherPass.trim()
     ) {
-      Alert.alert('تنبيه', 'أدخل المادة واسم المستخدم والرمز.');
+      Alert.alert('تنبيه', 'أدخل المادة واليوزر والرمز.');
       return;
     }
     addSubject({
@@ -153,7 +143,6 @@ export default function AdminView({
     setTeacherName('');
     setTeacherUser('');
     setTeacherPass('123');
-    setOpenForm(null);
   };
 
   const executeConfirmDelete = () => {
@@ -178,7 +167,7 @@ export default function AdminView({
 
   return (
     <View style={[styles.container, { backgroundColor: C.bg }]}>
-      {/* هيدر كلاسيكي مختصر */}
+      {/* هيدر كلاسيكي مرتب */}
       <View
         style={[
           styles.header,
@@ -230,7 +219,7 @@ export default function AdminView({
         </View>
       </View>
 
-      {/* شريط تبويب كلاسيكي نظيف */}
+      {/* شريط التبويب */}
       <View
         style={[
           styles.segmentedWrap,
@@ -248,7 +237,6 @@ export default function AdminView({
             style={[
               styles.segBtn,
               activeTab === 'schools' && [
-                styles.segBtnActive,
                 { backgroundColor: C.bgCard },
                 APPLE_SOFT_SHADOW,
               ],
@@ -275,7 +263,6 @@ export default function AdminView({
             style={[
               styles.segBtn,
               activeTab === 'students' && [
-                styles.segBtnActive,
                 { backgroundColor: C.bgCard },
                 APPLE_SOFT_SHADOW,
               ],
@@ -304,7 +291,6 @@ export default function AdminView({
         </View>
       </View>
 
-      {/* المحتوى */}
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -319,52 +305,24 @@ export default function AdminView({
                 { backgroundColor: C.bgCard, borderColor: C.border },
               ]}
             >
-              <View style={styles.cardHeader}>
-                <TouchableOpacity
-                  onPress={() => toggleForm('school')}
+              <View style={styles.cardTitleWrap}>
+                <Text
+                  style={{
+                    color: C.textMuted,
+                    fontSize: sf(12, fontScale),
+                    fontWeight: '700',
+                  }}
+                >
+                  ({schools.length})
+                </Text>
+                <Text
                   style={[
-                    styles.addPillBtn,
-                    {
-                      backgroundColor:
-                        openForm === 'school' ? C.accentAmber : C.badgeAmberBg,
-                    },
+                    styles.sectionTitle,
+                    { color: C.text, fontSize: sf(14.5, fontScale) },
                   ]}
                 >
-                  <Ionicons
-                    name={openForm === 'school' ? 'close' : 'add'}
-                    size={15}
-                    color={openForm === 'school' ? '#FFFFFF' : C.badgeAmberText}
-                  />
-                  <Text
-                    style={{
-                      color: openForm === 'school' ? '#FFFFFF' : C.badgeAmberText,
-                      fontSize: sf(11.5, fontScale),
-                      fontWeight: '800',
-                    }}
-                  >
-                    {openForm === 'school' ? 'إغلاق' : 'إضافة'}
-                  </Text>
-                </TouchableOpacity>
-
-                <View style={styles.cardTitleWrap}>
-                  <Text
-                    style={{
-                      color: C.textMuted,
-                      fontSize: sf(12, fontScale),
-                      fontWeight: '700',
-                    }}
-                  >
-                    ({schools.length})
-                  </Text>
-                  <Text
-                    style={[
-                      styles.sectionTitle,
-                      { color: C.text, fontSize: sf(14.5, fontScale) },
-                    ]}
-                  >
-                    المدارس
-                  </Text>
-                </View>
+                  المدارس
+                </Text>
               </View>
 
               <View style={styles.chipsWrap}>
@@ -383,7 +341,6 @@ export default function AdminView({
                     >
                       <TouchableOpacity
                         onPress={() => setSelectedSchoolId(sch.id)}
-                        style={{ paddingVertical: 2 }}
                       >
                         <Text
                           style={{
@@ -416,60 +373,51 @@ export default function AdminView({
                 })}
               </View>
 
-              {openForm === 'school' && (
-                <View style={[styles.inlineForm, { borderTopColor: C.border }]}>
-                  <View style={styles.formRow}>
-                    <TextInput
-                      value={schoolCity}
-                      onChangeText={setSchoolCity}
-                      placeholder="المدينة"
-                      placeholderTextColor={C.textMuted}
-                      textAlign="right"
-                      style={[
-                        styles.inputBox,
-                        {
-                          flex: 0.85,
-                          backgroundColor: C.bgInput,
-                          borderColor: C.borderStrong,
-                          color: C.text,
-                          fontSize: sf(13, fontScale),
-                        },
-                      ]}
-                    />
-                    <TextInput
-                      value={schoolName}
-                      onChangeText={setSchoolName}
-                      placeholder="اسم المدرسة"
-                      placeholderTextColor={C.textMuted}
-                      textAlign="right"
-                      style={[
-                        styles.inputBox,
-                        {
-                          flex: 1.4,
-                          backgroundColor: C.bgInput,
-                          borderColor: C.borderStrong,
-                          color: C.text,
-                          fontSize: sf(13, fontScale),
-                        },
-                      ]}
-                    />
-                  </View>
-                  <TouchableOpacity
-                    onPress={handleAddSchool}
-                    style={[styles.primaryBtn, { backgroundColor: C.accentAmber }]}
-                  >
-                    <Text
-                      style={{
-                        color: '#FFFFFF',
-                        fontSize: sf(13, fontScale),
-                        fontWeight: '800',
-                      }}
-                    >
-                      حفظ
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              )}
+              <View style={styles.formRow}>
+                <TouchableOpacity
+                  onPress={handleAddSchool}
+                  style={[
+                    styles.inlineAddBtn,
+                    { backgroundColor: C.accentAmber },
+                  ]}
+                >
+                  <Ionicons name="add" size={20} color="#FFFFFF" />
+                </TouchableOpacity>
+                <TextInput
+                  value={schoolCity}
+                  onChangeText={setSchoolCity}
+                  placeholder="المدينة"
+                  placeholderTextColor={C.textMuted}
+                  textAlign="right"
+                  style={[
+                    styles.inputBox,
+                    {
+                      flex: 0.75,
+                      backgroundColor: C.bgInput,
+                      borderColor: C.borderStrong,
+                      color: C.text,
+                      fontSize: sf(13, fontScale),
+                    },
+                  ]}
+                />
+                <TextInput
+                  value={schoolName}
+                  onChangeText={setSchoolName}
+                  placeholder="اسم المدرسة"
+                  placeholderTextColor={C.textMuted}
+                  textAlign="right"
+                  style={[
+                    styles.inputBox,
+                    {
+                      flex: 1.35,
+                      backgroundColor: C.bgInput,
+                      borderColor: C.borderStrong,
+                      color: C.text,
+                      fontSize: sf(13, fontScale),
+                    },
+                  ]}
+                />
+              </View>
             </View>
 
             {/* 2. المراحل */}
@@ -480,68 +428,28 @@ export default function AdminView({
                   { backgroundColor: C.bgCard, borderColor: C.border },
                 ]}
               >
-                <View style={styles.cardHeader}>
-                  <TouchableOpacity
-                    onPress={() => toggleForm('stage')}
-                    style={[
-                      styles.addPillBtn,
-                      {
-                        backgroundColor:
-                          openForm === 'stage' ? C.accentIndigo : C.badgeIndigoBg,
-                      },
-                    ]}
-                  >
-                    <Ionicons
-                      name={openForm === 'stage' ? 'close' : 'add'}
-                      size={15}
-                      color={openForm === 'stage' ? '#FFFFFF' : C.badgeIndigoText}
-                    />
-                    <Text
-                      style={{
-                        color:
-                          openForm === 'stage' ? '#FFFFFF' : C.badgeIndigoText,
-                        fontSize: sf(11.5, fontScale),
-                        fontWeight: '800',
-                      }}
-                    >
-                      {openForm === 'stage' ? 'إغلاق' : 'إضافة'}
-                    </Text>
-                  </TouchableOpacity>
-
-                  <View style={styles.cardTitleWrap}>
-                    <Text
-                      style={{
-                        color: C.textMuted,
-                        fontSize: sf(11.5, fontScale),
-                        fontWeight: '700',
-                      }}
-                      numberOfLines={1}
-                    >
-                      {getSchoolName(activeSchoolId)}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.sectionTitle,
-                        { color: C.text, fontSize: sf(14.5, fontScale) },
-                      ]}
-                    >
-                      المراحل
-                    </Text>
-                  </View>
-                </View>
-
-                {schoolStages.length === 0 ? (
+                <View style={styles.cardTitleWrap}>
                   <Text
                     style={{
                       color: C.textMuted,
-                      fontSize: sf(12.5, fontScale),
-                      textAlign: 'center',
-                      paddingVertical: 6,
+                      fontSize: sf(11.5, fontScale),
+                      fontWeight: '600',
                     }}
+                    numberOfLines={1}
                   >
-                    لا توجد مراحل
+                    {getSchoolName(activeSchoolId)}
                   </Text>
-                ) : (
+                  <Text
+                    style={[
+                      styles.sectionTitle,
+                      { color: C.text, fontSize: sf(14.5, fontScale) },
+                    ]}
+                  >
+                    المراحل
+                  </Text>
+                </View>
+
+                {schoolStages.length > 0 && (
                   <View style={styles.chipsWrap}>
                     {schoolStages.map((st) => {
                       const active = st.id === activeStageId;
@@ -593,46 +501,34 @@ export default function AdminView({
                   </View>
                 )}
 
-                {openForm === 'stage' && (
-                  <View style={[styles.inlineForm, { borderTopColor: C.border }]}>
-                    <View style={styles.formRow}>
-                      <TouchableOpacity
-                        onPress={handleAddStage}
-                        style={[
-                          styles.inlineSaveBtn,
-                          { backgroundColor: C.accentIndigo },
-                        ]}
-                      >
-                        <Text
-                          style={{
-                            color: '#FFFFFF',
-                            fontSize: sf(12.5, fontScale),
-                            fontWeight: '800',
-                          }}
-                        >
-                          حفظ
-                        </Text>
-                      </TouchableOpacity>
-                      <TextInput
-                        value={stageName}
-                        onChangeText={setStageName}
-                        placeholder="اسم المرحلة..."
-                        placeholderTextColor={C.textMuted}
-                        textAlign="right"
-                        style={[
-                          styles.inputBox,
-                          {
-                            flex: 1,
-                            backgroundColor: C.bgInput,
-                            borderColor: C.borderStrong,
-                            color: C.text,
-                            fontSize: sf(13, fontScale),
-                          },
-                        ]}
-                      />
-                    </View>
-                  </View>
-                )}
+                <View style={styles.formRow}>
+                  <TouchableOpacity
+                    onPress={handleAddStage}
+                    style={[
+                      styles.inlineAddBtn,
+                      { backgroundColor: C.accentIndigo },
+                    ]}
+                  >
+                    <Ionicons name="add" size={20} color="#FFFFFF" />
+                  </TouchableOpacity>
+                  <TextInput
+                    value={stageName}
+                    onChangeText={setStageName}
+                    placeholder="اسم المرحلة"
+                    placeholderTextColor={C.textMuted}
+                    textAlign="right"
+                    style={[
+                      styles.inputBox,
+                      {
+                        flex: 1,
+                        backgroundColor: C.bgInput,
+                        borderColor: C.borderStrong,
+                        color: C.text,
+                        fontSize: sf(13, fontScale),
+                      },
+                    ]}
+                  />
+                </View>
               </View>
             )}
 
@@ -644,207 +540,28 @@ export default function AdminView({
                   { backgroundColor: C.bgCard, borderColor: C.border },
                 ]}
               >
-                <View style={styles.cardHeader}>
-                  <TouchableOpacity
-                    onPress={() => toggleForm('subject')}
-                    style={[
-                      styles.addPillBtn,
-                      {
-                        backgroundColor:
-                          openForm === 'subject'
-                            ? C.accentEmerald
-                            : C.badgeEmeraldBg,
-                      },
-                    ]}
-                  >
-                    <Ionicons
-                      name={openForm === 'subject' ? 'close' : 'add'}
-                      size={15}
-                      color={
-                        openForm === 'subject' ? '#FFFFFF' : C.badgeEmeraldText
-                      }
-                    />
-                    <Text
-                      style={{
-                        color:
-                          openForm === 'subject' ? '#FFFFFF' : C.badgeEmeraldText,
-                        fontSize: sf(11.5, fontScale),
-                        fontWeight: '800',
-                      }}
-                    >
-                      {openForm === 'subject' ? 'إغلاق' : 'إضافة'}
-                    </Text>
-                  </TouchableOpacity>
-
-                  <View style={styles.cardTitleWrap}>
-                    <Text
-                      style={{
-                        color: C.textMuted,
-                        fontSize: sf(11.5, fontScale),
-                        fontWeight: '700',
-                      }}
-                      numberOfLines={1}
-                    >
-                      {getStageName(activeStageId)}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.sectionTitle,
-                        { color: C.text, fontSize: sf(14.5, fontScale) },
-                      ]}
-                    >
-                      الأساتذة
-                    </Text>
-                  </View>
-                </View>
-
-                {openForm === 'subject' && (
-                  <View
-                    style={[
-                      styles.inlineForm,
-                      {
-                        borderTopColor: C.border,
-                        borderBottomWidth: 1,
-                        borderBottomColor: C.border,
-                        paddingBottom: 12,
-                      },
-                    ]}
-                  >
-                    <ScrollView
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      contentContainerStyle={{
-                        gap: 6,
-                        flexDirection: 'row-reverse',
-                      }}
-                    >
-                      {SUBJECT_ICONS.map((ic) => (
-                        <TouchableOpacity
-                          key={ic}
-                          onPress={() => setSubjectIcon(ic)}
-                          style={[
-                            styles.emojiPickBtn,
-                            {
-                              backgroundColor:
-                                subjectIcon === ic ? C.accentEmerald : C.bgCardAlt,
-                              borderColor:
-                                subjectIcon === ic ? C.accentEmerald : C.border,
-                            },
-                          ]}
-                        >
-                          <Text style={{ fontSize: 17 }}>{ic}</Text>
-                        </TouchableOpacity>
-                      ))}
-                    </ScrollView>
-
-                    <View style={styles.formRow}>
-                      <TextInput
-                        value={teacherName}
-                        onChangeText={setTeacherName}
-                        placeholder="الأستاذ"
-                        placeholderTextColor={C.textMuted}
-                        textAlign="right"
-                        style={[
-                          styles.inputBox,
-                          {
-                            flex: 1,
-                            backgroundColor: C.bgInput,
-                            borderColor: C.borderStrong,
-                            color: C.text,
-                            fontSize: sf(13, fontScale),
-                          },
-                        ]}
-                      />
-                      <TextInput
-                        value={subjectName}
-                        onChangeText={setSubjectName}
-                        placeholder="المادة"
-                        placeholderTextColor={C.textMuted}
-                        textAlign="right"
-                        style={[
-                          styles.inputBox,
-                          {
-                            flex: 1,
-                            backgroundColor: C.bgInput,
-                            borderColor: C.borderStrong,
-                            color: C.text,
-                            fontSize: sf(13, fontScale),
-                          },
-                        ]}
-                      />
-                    </View>
-
-                    <View style={styles.formRow}>
-                      <TextInput
-                        value={teacherPass}
-                        onChangeText={setTeacherPass}
-                        placeholder="الرمز"
-                        placeholderTextColor={C.textMuted}
-                        autoCapitalize="none"
-                        textAlign="right"
-                        style={[
-                          styles.inputBox,
-                          {
-                            flex: 1,
-                            backgroundColor: C.bgInput,
-                            borderColor: C.borderStrong,
-                            color: C.text,
-                            fontSize: sf(13, fontScale),
-                          },
-                        ]}
-                      />
-                      <TextInput
-                        value={teacherUser}
-                        onChangeText={setTeacherUser}
-                        placeholder="اليوزر"
-                        placeholderTextColor={C.textMuted}
-                        autoCapitalize="none"
-                        textAlign="right"
-                        style={[
-                          styles.inputBox,
-                          {
-                            flex: 1,
-                            backgroundColor: C.bgInput,
-                            borderColor: C.borderStrong,
-                            color: C.text,
-                            fontSize: sf(13, fontScale),
-                          },
-                        ]}
-                      />
-                    </View>
-
-                    <TouchableOpacity
-                      onPress={handleAddSubject}
-                      style={[
-                        styles.primaryBtn,
-                        { backgroundColor: C.accentEmerald },
-                      ]}
-                    >
-                      <Text
-                        style={{
-                          color: '#FFFFFF',
-                          fontSize: sf(13, fontScale),
-                          fontWeight: '800',
-                        }}
-                      >
-                        حفظ
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                )}
-
-                {stageSubjects.length === 0 ? (
+                <View style={styles.cardTitleWrap}>
                   <Text
                     style={{
                       color: C.textMuted,
-                      fontSize: sf(12.5, fontScale),
-                      textAlign: 'center',
-                      paddingVertical: 8,
+                      fontSize: sf(11.5, fontScale),
+                      fontWeight: '600',
                     }}
+                    numberOfLines={1}
                   >
-                    لا توجد مواد
+                    {getStageName(activeStageId)}
                   </Text>
-                ) : (
+                  <Text
+                    style={[
+                      styles.sectionTitle,
+                      { color: C.text, fontSize: sf(14.5, fontScale) },
+                    ]}
+                  >
+                    الأساتذة
+                  </Text>
+                </View>
+
+                {stageSubjects.length > 0 && (
                   <View style={{ gap: 8 }}>
                     {stageSubjects.map((sub) => (
                       <View
@@ -903,13 +620,136 @@ export default function AdminView({
                     ))}
                   </View>
                 )}
+
+                <View style={[styles.dividerTop, { borderTopColor: C.border }]}>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={{
+                      gap: 6,
+                      flexDirection: 'row-reverse',
+                    }}
+                  >
+                    {SUBJECT_ICONS.map((ic) => (
+                      <TouchableOpacity
+                        key={ic}
+                        onPress={() => setSubjectIcon(ic)}
+                        style={[
+                          styles.emojiPickBtn,
+                          {
+                            backgroundColor:
+                              subjectIcon === ic ? C.accentEmerald : C.bgCardAlt,
+                            borderColor:
+                              subjectIcon === ic ? C.accentEmerald : C.border,
+                          },
+                        ]}
+                      >
+                        <Text style={{ fontSize: 16 }}>{ic}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+
+                  <View style={styles.formRow}>
+                    <TextInput
+                      value={teacherName}
+                      onChangeText={setTeacherName}
+                      placeholder="الأستاذ"
+                      placeholderTextColor={C.textMuted}
+                      textAlign="right"
+                      style={[
+                        styles.inputBox,
+                        {
+                          flex: 1,
+                          backgroundColor: C.bgInput,
+                          borderColor: C.borderStrong,
+                          color: C.text,
+                          fontSize: sf(13, fontScale),
+                        },
+                      ]}
+                    />
+                    <TextInput
+                      value={subjectName}
+                      onChangeText={setSubjectName}
+                      placeholder="المادة"
+                      placeholderTextColor={C.textMuted}
+                      textAlign="right"
+                      style={[
+                        styles.inputBox,
+                        {
+                          flex: 1,
+                          backgroundColor: C.bgInput,
+                          borderColor: C.borderStrong,
+                          color: C.text,
+                          fontSize: sf(13, fontScale),
+                        },
+                      ]}
+                    />
+                  </View>
+
+                  <View style={styles.formRow}>
+                    <TextInput
+                      value={teacherPass}
+                      onChangeText={setTeacherPass}
+                      placeholder="الرمز"
+                      placeholderTextColor={C.textMuted}
+                      autoCapitalize="none"
+                      textAlign="right"
+                      style={[
+                        styles.inputBox,
+                        {
+                          flex: 1,
+                          backgroundColor: C.bgInput,
+                          borderColor: C.borderStrong,
+                          color: C.text,
+                          fontSize: sf(13, fontScale),
+                        },
+                      ]}
+                    />
+                    <TextInput
+                      value={teacherUser}
+                      onChangeText={setTeacherUser}
+                      placeholder="اليوزر"
+                      placeholderTextColor={C.textMuted}
+                      autoCapitalize="none"
+                      textAlign="right"
+                      style={[
+                        styles.inputBox,
+                        {
+                          flex: 1,
+                          backgroundColor: C.bgInput,
+                          borderColor: C.borderStrong,
+                          color: C.text,
+                          fontSize: sf(13, fontScale),
+                        },
+                      ]}
+                    />
+                  </View>
+
+                  <TouchableOpacity
+                    onPress={handleAddSubject}
+                    style={[
+                      styles.primaryBtn,
+                      { backgroundColor: C.accentEmerald },
+                    ]}
+                  >
+                    <Ionicons name="add" size={17} color="#FFFFFF" />
+                    <Text
+                      style={{
+                        color: '#FFFFFF',
+                        fontSize: sf(13, fontScale),
+                        fontWeight: '800',
+                      }}
+                    >
+                      إضافة أستاذ
+                    </Text>
+                  </TouchableOpacity>
+                </View>
               </View>
             )}
           </View>
         ) : (
           /* تبويب الطلاب */
           <View style={styles.sectionGap}>
-            {/* الطلبات المعلقة */}
             {pendingStudents.length > 0 ? (
               <View
                 style={[
@@ -1026,12 +866,11 @@ export default function AdminView({
                     fontWeight: '700',
                   }}
                 >
-                  لا توجد طلبات معلقة
+                  لا توجد طلبات
                 </Text>
               </View>
             )}
 
-            {/* البحث الذكي عن الطلاب */}
             <View
               style={[
                 styles.searchRow,
@@ -1057,7 +896,6 @@ export default function AdminView({
               <Ionicons name="search" size={18} color={C.accentIndigo} />
             </View>
 
-            {/* قائمة الطلاب */}
             <View style={{ gap: 8 }}>
               <Text
                 style={{
@@ -1174,7 +1012,7 @@ export default function AdminView({
         )}
       </ScrollView>
 
-      {/* نافذة تأكيد الحذف (للأستاذ: الاسم والمدرسة فقط + حذف / إلغاء) */}
+      {/* تأكيد الحذف (للأستاذ: الاسم والمدرسة فقط + حذف / إلغاء) */}
       <Modal
         visible={!!confirmDelete}
         transparent
@@ -1303,7 +1141,7 @@ export default function AdminView({
         </TouchableOpacity>
       </Modal>
 
-      {/* نافذة الإعدادات المختصرة */}
+      {/* الإعدادات */}
       <Modal
         visible={showSettingsModal}
         transparent
@@ -1434,12 +1272,7 @@ export default function AdminView({
                   },
                 ]);
               }}
-              style={[
-                styles.primaryBtn,
-                {
-                  backgroundColor: C.badgeRoseBg,
-                },
-              ]}
+              style={[styles.primaryBtn, { backgroundColor: C.badgeRoseBg }]}
             >
               <Text
                 style={{
@@ -1513,7 +1346,6 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 11,
   },
-  segBtnActive: {},
   badgeRed: {
     backgroundColor: '#FF375F',
     minWidth: 18,
@@ -1533,33 +1365,18 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 1,
     padding: 14,
-    gap: 11,
+    gap: 10,
     ...APPLE_CARD_SHADOW,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
   },
   cardTitleWrap: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    flex: 1,
     justifyContent: 'flex-end',
   },
   sectionTitle: {
     fontWeight: '800',
     textAlign: 'right',
-  },
-  addPillBtn: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 10,
   },
   chipsWrap: {
     flexDirection: 'row-reverse',
@@ -1570,14 +1387,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row-reverse',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 12,
+    paddingHorizontal: 11,
     paddingVertical: 7,
     borderRadius: 12,
     borderWidth: 1,
   },
-  inlineForm: {
+  dividerTop: {
     borderTopWidth: 1,
-    paddingTop: 11,
+    paddingTop: 10,
     gap: 8,
   },
   formRow: {
@@ -1588,12 +1405,12 @@ const styles = StyleSheet.create({
   inputBox: {
     borderWidth: 1,
     borderRadius: 12,
-    paddingHorizontal: 12,
+    paddingHorizontal: 11,
     paddingVertical: 9,
     fontWeight: '600',
   },
-  inlineSaveBtn: {
-    paddingHorizontal: 16,
+  inlineAddBtn: {
+    width: 41,
     height: 41,
     borderRadius: 12,
     alignItems: 'center',
@@ -1619,12 +1436,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     padding: 11,
-    borderRadius: 14,
+    borderRadius: 13,
     borderWidth: 1,
   },
   emojiPickBtn: {
-    width: 36,
-    height: 36,
+    width: 34,
+    height: 34,
     borderRadius: 10,
     borderWidth: 1,
     alignItems: 'center',

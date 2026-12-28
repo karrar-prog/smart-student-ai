@@ -22,7 +22,6 @@ import {
   requestRecordingPermissionsAsync,
   setAudioModeAsync,
 } from 'expo-audio';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   COLOR_THEMES,
   getThemePalette,
@@ -76,7 +75,6 @@ export default function TeacherView({
 }) {
   const C = getThemePalette(theme);
 
-  // بيانات الأستاذ الحية
   const currentSubject = (dbState?.subjects || []).find(
     (s) => s.id === teacherSession.subjectId
   );
@@ -89,11 +87,8 @@ export default function TeacherView({
   const teacherAccent =
     COLOR_THEMES[teacherColorKey]?.primary || C.accentEmerald;
 
-  // واجهة واحدة موحّدة: بطاقة إنشاء درس قابلة للطي + قائمة الدروس أسفلها مباشرة
-  const [composerOpen, setComposerOpen] = useState(true);
+  // واجهة واحدة طبيعية: نموذج النشر ظاهر مباشرة + قائمة الدروس أسفله + معاينة مدمجة في نفس الصفحة
   const [lessonSearch, setLessonSearch] = useState('');
-
-  // حقول إنشاء درس (متعددة الصور + PDF + صوت + نص بدون تبديل أنماط معقد)
   const [title, setTitle] = useState('');
   const [rawText, setRawText] = useState('');
   const [imagePreviews, setImagePreviews] = useState([]);
@@ -101,7 +96,6 @@ export default function TeacherView({
   const [fileName, setFileName] = useState('');
   const [questionCount, setQuestionCount] = useState('5');
 
-  // التسجيل الصوتي عبر expo-audio
   const audioRecorder = useAudioRecorder(RecordingPresets.LOW_QUALITY);
   const recorderState = useAudioRecorderState(audioRecorder);
   const [audioPreview, setAudioPreview] = useState(null);
@@ -110,13 +104,13 @@ export default function TeacherView({
 
   const [isAnalyzing, setIsAnalyzing] = useState(false);
 
-  // نافذة معاينة الدرس والأسئلة
-  const [previewLessonId, setPreviewLessonId] = useState(null);
-  const [editingQIdx, setEditingQIdx] = useState(null);
+  // توسيع تفاصيل الدرس والأسئلة داخل نفس الصفحة (بدون فتح شاشة منفصلة)
+  const [expandedLessonId, setExpandedLessonId] = useState(null);
+  const [editingQKey, setEditingQKey] = useState(null); // `${lessonId}_${idx}` | `${lessonId}_new`
   const [qDraft, setQDraft] = useState(null);
   const [zoomImageUri, setZoomImageUri] = useState(null);
 
-  // نافذة تعديل الدرس
+  // تعديل الدرس
   const [editLesson, setEditLesson] = useState(null);
   const [editTitle, setEditTitle] = useState('');
   const [editRawText, setEditRawText] = useState('');
@@ -125,7 +119,7 @@ export default function TeacherView({
   const [editPdf, setEditPdf] = useState(null);
   const [editFileName, setEditFileName] = useState('');
 
-  // نافذة إعدادات الأستاذ
+  // إعدادات الأستاذ
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [profName, setProfName] = useState(teacherNameLive);
   const [profPass, setProfPass] = useState(
@@ -154,9 +148,6 @@ export default function TeacherView({
     return myLessons.filter((l) => (l.title || '').toLowerCase().includes(q));
   }, [myLessons, lessonSearch]);
 
-  const previewLesson = myLessons.find((l) => l.id === previewLessonId) || null;
-
-  // اختيار عدة صور من المعرض
   const pickMultipleImages = async (target = 'create') => {
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -196,12 +187,11 @@ export default function TeacherView({
     }
   };
 
-  // التقاط صورة بالكاميرا
   const captureImageFromCamera = async (target = 'create') => {
     try {
       const perm = await ImagePicker.requestCameraPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert('تنبيه', 'يرجى السماح باستخدام الكاميرا.');
+        Alert.alert('تنبيه', 'يرجى السماح بالكاميرا.');
         return;
       }
       const res = await ImagePicker.launchCameraAsync({
@@ -228,7 +218,6 @@ export default function TeacherView({
     }
   };
 
-  // اختيار ملف PDF
   const pickPdfDocument = async (target = 'create') => {
     try {
       const res = await DocumentPicker.getDocumentAsync({
@@ -252,7 +241,6 @@ export default function TeacherView({
     }
   };
 
-  // اختيار ملف صوتي
   const pickAudioDocument = async () => {
     try {
       const res = await DocumentPicker.getDocumentAsync({
@@ -267,11 +255,10 @@ export default function TeacherView({
       setAudioPreview(`data:${mime};base64,${b64}`);
       setAudioName(asset.name || 'تسجيل.m4a');
     } catch {
-      Alert.alert('خطأ', 'تعذر قراءة الملف الصوتي.');
+      Alert.alert('خطأ', 'تعذر قراءة الصوت.');
     }
   };
 
-  // تسجيل صوتي مباشر
   const handleToggleRecording = async () => {
     try {
       if (recorderState.isRecording) {
@@ -331,7 +318,6 @@ export default function TeacherView({
     }
   };
 
-  // نشر الدرس بالذكاء الاصطناعي
   const handlePublishLesson = async () => {
     if (!title.trim()) {
       Alert.alert('تنبيه', 'أدخل عنوان الدرس.');
@@ -343,7 +329,7 @@ export default function TeacherView({
       !pdfPreview &&
       !audioPreview
     ) {
-      Alert.alert('تنبيه', 'أضف نصاً أو صوراً أو PDF أو صوتاً للدرس.');
+      Alert.alert('تنبيه', 'أضف نصاً أو صوراً أو PDF أو صوتاً.');
       return;
     }
 
@@ -360,7 +346,8 @@ export default function TeacherView({
         subjectName: teacherSession.subjectName,
         stageName: teacherSession.stageName,
         rawText: rawText.trim(),
-        fileDataUrl: resolvedType === 'pdf' ? pdfPreview : imagePreviews[0] || null,
+        fileDataUrl:
+          resolvedType === 'pdf' ? pdfPreview : imagePreviews[0] || null,
         fileMimeType: resolvedType === 'pdf' ? 'application/pdf' : 'image/jpeg',
         imageDataUrls: imagePreviews,
         teacherAudioDataUrl: audioPreview,
@@ -394,7 +381,7 @@ export default function TeacherView({
       setFileName('');
       setAudioPreview(null);
       setAudioName('');
-      setPreviewLessonId(created.id);
+      setExpandedLessonId(created.id);
     } catch {
       Alert.alert('خطأ', 'تعذر نشر الدرس، حاول مجدداً.');
     } finally {
@@ -430,23 +417,29 @@ export default function TeacherView({
     setEditLesson(null);
   };
 
-  const handleSaveQuestionDraft = () => {
-    if (!previewLesson || !qDraft || !qDraft.question.trim()) return;
-    const list = [...(previewLesson.aiQuestions || [])];
-    if (editingQIdx === -1) {
-      list.push(qDraft);
+  const handleSaveInlineQuestion = (lesson, qIdx) => {
+    if (!lesson || !qDraft || !qDraft.question.trim()) return;
+    const list = [...(lesson.aiQuestions || [])];
+    const cleanQ = {
+      ...qDraft,
+      question: qDraft.question.trim(),
+      options: (qDraft.options || ['', '', '', '']).map(
+        (o, idx) => o.trim() || `خيار ${idx + 1}`
+      ),
+    };
+    if (qIdx === -1) {
+      list.push(cleanQ);
     } else {
-      list[editingQIdx] = qDraft;
+      list[qIdx] = cleanQ;
     }
-    updateLessonQuestions(previewLesson.id, list);
-    setEditingQIdx(null);
+    updateLessonQuestions(lesson.id, list);
+    setEditingQKey(null);
     setQDraft(null);
   };
 
-  const handleDeleteQuestion = (idx) => {
-    if (!previewLesson) return;
-    const list = (previewLesson.aiQuestions || []).filter((_, i) => i !== idx);
-    updateLessonQuestions(previewLesson.id, list);
+  const handleDeleteQuestion = (lesson, idx) => {
+    const list = (lesson.aiQuestions || []).filter((_, i) => i !== idx);
+    updateLessonQuestions(lesson.id, list);
   };
 
   const handleSaveProfile = () => {
@@ -471,7 +464,7 @@ export default function TeacherView({
 
   return (
     <View style={[styles.container, { backgroundColor: C.bg }]}>
-      {/* هيدر كلاسيكي موحد */}
+      {/* هيدر كلاسيكي مرتب */}
       <View
         style={[
           styles.header,
@@ -538,443 +531,396 @@ export default function TeacherView({
         </View>
       </View>
 
-      {/* واجهة واحدة موحدة: إنشاء درس ديناميكي + الدروس المنشورة معاً */}
+      {/* واجهة واحدة موحّدة وطبيعية: درس جديد + الدروس معاً */}
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* 1. بطاقة درس جديد (قابلة للطي والفتح بلمسة واحدة) */}
+        {/* 1. درس جديد (ظاهر مباشرة بدون أزرار فتح وإغلاق) */}
         <View
           style={[
             styles.card,
             { backgroundColor: C.bgCard, borderColor: C.border },
           ]}
         >
-          <TouchableOpacity
-            onPress={() => setComposerOpen((prev) => !prev)}
-            activeOpacity={0.75}
-            style={styles.cardHeader}
-          >
-            <View
+          <View style={styles.cardTitleRow}>
+            <Text
               style={[
-                styles.collapsePill,
+                styles.sectionTitle,
+                { color: C.text, fontSize: sf(14.5, fontScale) },
+              ]}
+            >
+              درس جديد
+            </Text>
+            <View
+              style={[styles.dotAccent, { backgroundColor: teacherAccent }]}
+            />
+          </View>
+
+          <TextInput
+            value={title}
+            onChangeText={setTitle}
+            placeholder="عنوان الدرس"
+            placeholderTextColor={C.textMuted}
+            textAlign="right"
+            style={[
+              styles.inputBox,
+              {
+                backgroundColor: C.bgInput,
+                borderColor: C.borderStrong,
+                color: C.text,
+                fontSize: sf(13.5, fontScale),
+              },
+            ]}
+          />
+
+          <TextInput
+            value={rawText}
+            onChangeText={setRawText}
+            placeholder="الشرح أو الملاحظات..."
+            placeholderTextColor={C.textMuted}
+            multiline
+            numberOfLines={3}
+            textAlign="right"
+            textAlignVertical="top"
+            style={[
+              styles.textArea,
+              {
+                backgroundColor: C.bgInput,
+                borderColor: C.borderStrong,
+                color: C.text,
+                fontSize: sf(13, fontScale),
+              },
+            ]}
+          />
+
+          {/* شريط المرفقات بسطر واحد */}
+          <View style={styles.attachBar}>
+            <TouchableOpacity
+              onPress={() => pickMultipleImages('create')}
+              style={[
+                styles.attachChip,
+                {
+                  backgroundColor:
+                    imagePreviews.length > 0 ? C.badgeIndigoBg : C.bgCardAlt,
+                  borderColor:
+                    imagePreviews.length > 0 ? C.accentIndigo : C.border,
+                },
+              ]}
+            >
+              <Ionicons
+                name="images-outline"
+                size={16}
+                color={
+                  imagePreviews.length > 0
+                    ? C.badgeIndigoText
+                    : C.textSecondary
+                }
+              />
+              <Text
+                style={{
+                  color:
+                    imagePreviews.length > 0
+                      ? C.badgeIndigoText
+                      : C.textSecondary,
+                  fontSize: sf(11.5, fontScale),
+                  fontWeight: '700',
+                }}
+              >
+                {imagePreviews.length > 0
+                  ? `صور (${imagePreviews.length})`
+                  : 'صور'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => captureImageFromCamera('create')}
+              style={[
+                styles.attachIconOnly,
+                { backgroundColor: C.bgCardAlt, borderColor: C.border },
+              ]}
+            >
+              <Ionicons name="camera-outline" size={17} color={C.accentSky} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => pickPdfDocument('create')}
+              style={[
+                styles.attachChip,
+                {
+                  backgroundColor: pdfPreview ? C.badgeAmberBg : C.bgCardAlt,
+                  borderColor: pdfPreview ? C.accentAmber : C.border,
+                },
+              ]}
+            >
+              <Ionicons
+                name="document-text-outline"
+                size={16}
+                color={pdfPreview ? C.badgeAmberText : C.textSecondary}
+              />
+              <Text
+                style={{
+                  color: pdfPreview ? C.badgeAmberText : C.textSecondary,
+                  fontSize: sf(11.5, fontScale),
+                  fontWeight: '700',
+                }}
+              >
+                PDF
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={handleToggleRecording}
+              style={[
+                styles.attachChip,
+                {
+                  backgroundColor: recorderState.isRecording
+                    ? C.accentRose
+                    : audioPreview
+                    ? C.badgeEmeraldBg
+                    : C.bgCardAlt,
+                  borderColor: recorderState.isRecording
+                    ? C.accentRose
+                    : audioPreview
+                    ? C.accentEmerald
+                    : C.border,
+                },
+              ]}
+            >
+              <Ionicons
+                name={recorderState.isRecording ? 'stop' : 'mic-outline'}
+                size={16}
+                color={
+                  recorderState.isRecording
+                    ? '#FFFFFF'
+                    : audioPreview
+                    ? C.badgeEmeraldText
+                    : C.textSecondary
+                }
+              />
+              <Text
+                style={{
+                  color: recorderState.isRecording
+                    ? '#FFFFFF'
+                    : audioPreview
+                    ? C.badgeEmeraldText
+                    : C.textSecondary,
+                  fontSize: sf(11.5, fontScale),
+                  fontWeight: '700',
+                }}
+              >
+                {recorderState.isRecording ? recFormatted : 'صوت'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={pickAudioDocument}
+              style={[
+                styles.attachIconOnly,
                 { backgroundColor: C.bgCardAlt, borderColor: C.border },
               ]}
             >
               <Ionicons
-                name={composerOpen ? 'chevron-up' : 'add'}
+                name="musical-notes-outline"
                 size={16}
-                color={composerOpen ? C.textSecondary : teacherAccent}
+                color={C.accentPurple}
               />
-            </View>
-            <View style={styles.cardTitleRow}>
-              <Text
+            </TouchableOpacity>
+          </View>
+
+          {imagePreviews.length > 0 && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 8 }}
+            >
+              {imagePreviews.map((imgUri, idx) => (
+                <View key={idx} style={styles.thumbWrap}>
+                  <TouchableOpacity onPress={() => setZoomImageUri(imgUri)}>
+                    <Image source={{ uri: imgUri }} style={styles.thumbImg} />
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() =>
+                      setImagePreviews((prev) =>
+                        prev.filter((_, i) => i !== idx)
+                      )
+                    }
+                    style={styles.thumbDelBtn}
+                  >
+                    <Ionicons name="close" size={13} color="#FFFFFF" />
+                  </TouchableOpacity>
+                  <View style={styles.thumbIndex}>
+                    <Text style={styles.thumbIndexText}>{idx + 1}</Text>
+                  </View>
+                </View>
+              ))}
+              <TouchableOpacity
+                onPress={() => pickMultipleImages('create')}
                 style={[
-                  styles.sectionTitle,
-                  { color: C.text, fontSize: sf(14.5, fontScale) },
+                  styles.addMoreThumb,
+                  { backgroundColor: C.bgCardAlt, borderColor: C.border },
                 ]}
               >
-                درس جديد
+                <Ionicons name="add" size={22} color={C.accentIndigo} />
+              </TouchableOpacity>
+            </ScrollView>
+          )}
+
+          {!!pdfPreview && (
+            <View
+              style={[
+                styles.attachedPillRow,
+                { backgroundColor: C.bgCardAlt, borderColor: C.border },
+              ]}
+            >
+              <TouchableOpacity
+                onPress={() => {
+                  setPdfPreview(null);
+                  setFileName('');
+                }}
+              >
+                <Ionicons name="close-circle" size={18} color={C.accentRose} />
+              </TouchableOpacity>
+              <Text
+                style={{
+                  color: C.text,
+                  fontSize: sf(12, fontScale),
+                  fontWeight: '700',
+                  flex: 1,
+                  textAlign: 'right',
+                }}
+                numberOfLines={1}
+              >
+                📄 {fileName || 'ملف_الدرس.pdf'}
               </Text>
-              <View
-                style={[
-                  styles.dotAccent,
-                  { backgroundColor: teacherAccent },
-                ]}
-              />
-            </View>
-          </TouchableOpacity>
-
-          {composerOpen && (
-            <View style={{ gap: 10 }}>
-              <TextInput
-                value={title}
-                onChangeText={setTitle}
-                placeholder="عنوان الدرس..."
-                placeholderTextColor={C.textMuted}
-                textAlign="right"
-                style={[
-                  styles.inputBox,
-                  {
-                    backgroundColor: C.bgInput,
-                    borderColor: C.borderStrong,
-                    color: C.text,
-                    fontSize: sf(13.5, fontScale),
-                  },
-                ]}
-              />
-
-              <TextInput
-                value={rawText}
-                onChangeText={setRawText}
-                placeholder="الشرح أو الملاحظات..."
-                placeholderTextColor={C.textMuted}
-                multiline
-                numberOfLines={3}
-                textAlign="right"
-                textAlignVertical="top"
-                style={[
-                  styles.textArea,
-                  {
-                    backgroundColor: C.bgInput,
-                    borderColor: C.borderStrong,
-                    color: C.text,
-                    fontSize: sf(13, fontScale),
-                  },
-                ]}
-              />
-
-              {/* شريط مرفقات سريع وسهل بسطر واحد */}
-              <View style={styles.attachBar}>
-                <TouchableOpacity
-                  onPress={() => pickMultipleImages('create')}
-                  style={[
-                    styles.attachChip,
-                    {
-                      backgroundColor:
-                        imagePreviews.length > 0
-                          ? C.badgeIndigoBg
-                          : C.bgCardAlt,
-                      borderColor:
-                        imagePreviews.length > 0 ? C.accentIndigo : C.border,
-                    },
-                  ]}
-                >
-                  <Ionicons
-                    name="images-outline"
-                    size={16}
-                    color={
-                      imagePreviews.length > 0
-                        ? C.badgeIndigoText
-                        : C.textSecondary
-                    }
-                  />
-                  <Text
-                    style={{
-                      color:
-                        imagePreviews.length > 0
-                          ? C.badgeIndigoText
-                          : C.textSecondary,
-                      fontSize: sf(11.5, fontScale),
-                      fontWeight: '700',
-                    }}
-                  >
-                    {imagePreviews.length > 0
-                      ? `صور (${imagePreviews.length})`
-                      : 'صور'}
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={() => captureImageFromCamera('create')}
-                  style={[
-                    styles.attachIconOnly,
-                    { backgroundColor: C.bgCardAlt, borderColor: C.border },
-                  ]}
-                >
-                  <Ionicons
-                    name="camera-outline"
-                    size={17}
-                    color={C.accentSky}
-                  />
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={() => pickPdfDocument('create')}
-                  style={[
-                    styles.attachChip,
-                    {
-                      backgroundColor: pdfPreview ? C.badgeAmberBg : C.bgCardAlt,
-                      borderColor: pdfPreview ? C.accentAmber : C.border,
-                    },
-                  ]}
-                >
-                  <Ionicons
-                    name="document-text-outline"
-                    size={16}
-                    color={pdfPreview ? C.badgeAmberText : C.textSecondary}
-                  />
-                  <Text
-                    style={{
-                      color: pdfPreview ? C.badgeAmberText : C.textSecondary,
-                      fontSize: sf(11.5, fontScale),
-                      fontWeight: '700',
-                    }}
-                  >
-                    PDF
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={handleToggleRecording}
-                  style={[
-                    styles.attachChip,
-                    {
-                      backgroundColor: recorderState.isRecording
-                        ? C.accentRose
-                        : audioPreview
-                        ? C.badgeEmeraldBg
-                        : C.bgCardAlt,
-                      borderColor: recorderState.isRecording
-                        ? C.accentRose
-                        : audioPreview
-                        ? C.accentEmerald
-                        : C.border,
-                    },
-                  ]}
-                >
-                  <Ionicons
-                    name={recorderState.isRecording ? 'stop' : 'mic-outline'}
-                    size={16}
-                    color={
-                      recorderState.isRecording
-                        ? '#FFFFFF'
-                        : audioPreview
-                        ? C.badgeEmeraldText
-                        : C.textSecondary
-                    }
-                  />
-                  <Text
-                    style={{
-                      color: recorderState.isRecording
-                        ? '#FFFFFF'
-                        : audioPreview
-                        ? C.badgeEmeraldText
-                        : C.textSecondary,
-                      fontSize: sf(11.5, fontScale),
-                      fontWeight: '700',
-                    }}
-                  >
-                    {recorderState.isRecording ? recFormatted : 'صوت'}
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={pickAudioDocument}
-                  style={[
-                    styles.attachIconOnly,
-                    { backgroundColor: C.bgCardAlt, borderColor: C.border },
-                  ]}
-                >
-                  <Ionicons
-                    name="musical-notes-outline"
-                    size={16}
-                    color={C.accentPurple}
-                  />
-                </TouchableOpacity>
-              </View>
-
-              {/* معاينات المرفقات تظهر ديناميكياً فقط عند الإضافة */}
-              {imagePreviews.length > 0 && (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ gap: 8 }}
-                >
-                  {imagePreviews.map((imgUri, idx) => (
-                    <View key={idx} style={styles.thumbWrap}>
-                      <TouchableOpacity onPress={() => setZoomImageUri(imgUri)}>
-                        <Image
-                          source={{ uri: imgUri }}
-                          style={styles.thumbImg}
-                        />
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        onPress={() =>
-                          setImagePreviews((prev) =>
-                            prev.filter((_, i) => i !== idx)
-                          )
-                        }
-                        style={styles.thumbDelBtn}
-                      >
-                        <Ionicons name="close" size={13} color="#FFFFFF" />
-                      </TouchableOpacity>
-                      <View style={styles.thumbIndex}>
-                        <Text style={styles.thumbIndexText}>{idx + 1}</Text>
-                      </View>
-                    </View>
-                  ))}
-                  <TouchableOpacity
-                    onPress={() => pickMultipleImages('create')}
-                    style={[
-                      styles.addMoreThumb,
-                      { backgroundColor: C.bgCardAlt, borderColor: C.border },
-                    ]}
-                  >
-                    <Ionicons name="add" size={22} color={C.accentIndigo} />
-                  </TouchableOpacity>
-                </ScrollView>
-              )}
-
-              {!!pdfPreview && (
-                <View
-                  style={[
-                    styles.attachedPillRow,
-                    { backgroundColor: C.bgCardAlt, borderColor: C.border },
-                  ]}
-                >
-                  <TouchableOpacity
-                    onPress={() => {
-                      setPdfPreview(null);
-                      setFileName('');
-                    }}
-                  >
-                    <Ionicons
-                      name="close-circle"
-                      size={18}
-                      color={C.accentRose}
-                    />
-                  </TouchableOpacity>
-                  <Text
-                    style={{
-                      color: C.text,
-                      fontSize: sf(12, fontScale),
-                      fontWeight: '700',
-                      flex: 1,
-                      textAlign: 'right',
-                    }}
-                    numberOfLines={1}
-                  >
-                    📄 {fileName || 'ملف_الدرس.pdf'}
-                  </Text>
-                </View>
-              )}
-
-              {!!audioPreview && (
-                <View
-                  style={[
-                    styles.attachedPillRow,
-                    { backgroundColor: C.bgCardAlt, borderColor: C.border },
-                  ]}
-                >
-                  <TouchableOpacity
-                    onPress={() => {
-                      stopAllAudioAndSpeech();
-                      setIsPlayingAudio(false);
-                      setAudioPreview(null);
-                      setAudioName('');
-                    }}
-                  >
-                    <Ionicons
-                      name="close-circle"
-                      size={18}
-                      color={C.accentRose}
-                    />
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => handleTogglePlayAudio(audioPreview)}
-                    style={[
-                      styles.playChip,
-                      { backgroundColor: C.badgeEmeraldBg },
-                    ]}
-                  >
-                    <Ionicons
-                      name={isPlayingAudio ? 'stop' : 'play'}
-                      size={14}
-                      color={C.badgeEmeraldText}
-                    />
-                    <Text
-                      style={{
-                        color: C.badgeEmeraldText,
-                        fontSize: sf(11.5, fontScale),
-                        fontWeight: '800',
-                      }}
-                    >
-                      {isPlayingAudio ? 'إيقاف' : 'استماع'}
-                    </Text>
-                  </TouchableOpacity>
-                  <Text
-                    style={{
-                      color: C.textSecondary,
-                      fontSize: sf(11.5, fontScale),
-                      flex: 1,
-                      textAlign: 'right',
-                    }}
-                    numberOfLines={1}
-                  >
-                    🎙️ {audioName || 'صوت'}
-                  </Text>
-                </View>
-              )}
-
-              {/* شريط عدد الأسئلة + زر النشر بسطر أنيق */}
-              <View style={styles.publishFooterRow}>
-                <TouchableOpacity
-                  onPress={handlePublishLesson}
-                  disabled={isAnalyzing}
-                  style={[
-                    styles.publishBtn,
-                    {
-                      backgroundColor: isAnalyzing
-                        ? C.borderStrong
-                        : teacherAccent,
-                    },
-                  ]}
-                >
-                  {isAnalyzing ? (
-                    <>
-                      <ActivityIndicator color="#FFFFFF" size="small" />
-                      <Text
-                        style={{
-                          color: '#FFFFFF',
-                          fontSize: sf(13, fontScale),
-                          fontWeight: '800',
-                        }}
-                      >
-                        جاري النشر...
-                      </Text>
-                    </>
-                  ) : (
-                    <>
-                      <Ionicons name="sparkles" size={16} color="#FFFFFF" />
-                      <Text
-                        style={{
-                          color: '#FFFFFF',
-                          fontSize: sf(13, fontScale),
-                          fontWeight: '800',
-                        }}
-                      >
-                        نشر الدرس
-                      </Text>
-                    </>
-                  )}
-                </TouchableOpacity>
-
-                <View style={styles.qChipsRow}>
-                  {['5', '8', '10', '15'].map((n) => (
-                    <TouchableOpacity
-                      key={n}
-                      onPress={() => setQuestionCount(n)}
-                      style={[
-                        styles.qCountChip,
-                        {
-                          backgroundColor:
-                            questionCount === n ? C.accentIndigo : C.bgCardAlt,
-                          borderColor:
-                            questionCount === n ? C.accentIndigo : C.border,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={{
-                          color:
-                            questionCount === n ? '#FFFFFF' : C.textSecondary,
-                          fontSize: sf(11.5, fontScale),
-                          fontWeight: '800',
-                        }}
-                      >
-                        {n}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              </View>
             </View>
           )}
+
+          {!!audioPreview && (
+            <View
+              style={[
+                styles.attachedPillRow,
+                { backgroundColor: C.bgCardAlt, borderColor: C.border },
+              ]}
+            >
+              <TouchableOpacity
+                onPress={() => {
+                  stopAllAudioAndSpeech();
+                  setIsPlayingAudio(false);
+                  setAudioPreview(null);
+                  setAudioName('');
+                }}
+              >
+                <Ionicons name="close-circle" size={18} color={C.accentRose} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => handleTogglePlayAudio(audioPreview)}
+                style={[
+                  styles.playChip,
+                  { backgroundColor: C.badgeEmeraldBg },
+                ]}
+              >
+                <Ionicons
+                  name={isPlayingAudio ? 'stop' : 'play'}
+                  size={14}
+                  color={C.badgeEmeraldText}
+                />
+                <Text
+                  style={{
+                    color: C.badgeEmeraldText,
+                    fontSize: sf(11.5, fontScale),
+                    fontWeight: '800',
+                  }}
+                >
+                  {isPlayingAudio ? 'إيقاف' : 'استماع'}
+                </Text>
+              </TouchableOpacity>
+              <Text
+                style={{
+                  color: C.textSecondary,
+                  fontSize: sf(11.5, fontScale),
+                  flex: 1,
+                  textAlign: 'right',
+                }}
+                numberOfLines={1}
+              >
+                🎙️ {audioName || 'صوت'}
+              </Text>
+            </View>
+          )}
+
+          <View style={styles.publishFooterRow}>
+            <TouchableOpacity
+              onPress={handlePublishLesson}
+              disabled={isAnalyzing}
+              style={[
+                styles.publishBtn,
+                {
+                  backgroundColor: isAnalyzing ? C.borderStrong : teacherAccent,
+                },
+              ]}
+            >
+              {isAnalyzing ? (
+                <>
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                  <Text
+                    style={{
+                      color: '#FFFFFF',
+                      fontSize: sf(13, fontScale),
+                      fontWeight: '800',
+                    }}
+                  >
+                    جاري النشر...
+                  </Text>
+                </>
+              ) : (
+                <>
+                  <Ionicons name="sparkles" size={16} color="#FFFFFF" />
+                  <Text
+                    style={{
+                      color: '#FFFFFF',
+                      fontSize: sf(13, fontScale),
+                      fontWeight: '800',
+                    }}
+                  >
+                    نشر الدرس
+                  </Text>
+                </>
+              )}
+            </TouchableOpacity>
+
+            <View style={styles.qChipsRow}>
+              {['5', '8', '10', '15'].map((n) => (
+                <TouchableOpacity
+                  key={n}
+                  onPress={() => setQuestionCount(n)}
+                  style={[
+                    styles.qCountChip,
+                    {
+                      backgroundColor:
+                        questionCount === n ? C.accentIndigo : C.bgCardAlt,
+                      borderColor:
+                        questionCount === n ? C.accentIndigo : C.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      color: questionCount === n ? '#FFFFFF' : C.textSecondary,
+                      fontSize: sf(11.5, fontScale),
+                      fontWeight: '800',
+                    }}
+                  >
+                    {n}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
         </View>
 
-        {/* 2. قائمة الدروس المنشورة في نفس الواجهة */}
+        {/* 2. قائمة الدروس المنشورة في نفس الواجهة مع عرض مدمج داخل البطاقة */}
         <View style={styles.lessonsSection}>
           <View style={styles.lessonsHeaderRow}>
             <Text
@@ -1012,7 +958,7 @@ export default function TeacherView({
               <TextInput
                 value={lessonSearch}
                 onChangeText={setLessonSearch}
-                placeholder="بحث في الدروس..."
+                placeholder="بحث..."
                 placeholderTextColor={C.textMuted}
                 textAlign="right"
                 style={[
@@ -1031,7 +977,7 @@ export default function TeacherView({
                 { backgroundColor: C.bgCard, borderColor: C.border },
               ]}
             >
-              <Ionicons name="book-outline" size={28} color={C.textMuted} />
+              <Ionicons name="book-outline" size={26} color={C.textMuted} />
               <Text
                 style={{
                   color: C.textMuted,
@@ -1039,12 +985,13 @@ export default function TeacherView({
                   fontWeight: '600',
                 }}
               >
-                لا توجد دروس بعد
+                لا توجد دروس
               </Text>
             </View>
           ) : (
             visibleLessons.map((les) => {
               const imgs = getLessonImagesList(les);
+              const isExpanded = expandedLessonId === les.id;
               return (
                 <View
                   key={les.id}
@@ -1093,21 +1040,31 @@ export default function TeacherView({
                       </TouchableOpacity>
 
                       <TouchableOpacity
-                        onPress={() => setPreviewLessonId(les.id)}
+                        onPress={() =>
+                          setExpandedLessonId(isExpanded ? null : les.id)
+                        }
                         style={[
                           styles.viewBtn,
-                          { backgroundColor: C.accentIndigo },
+                          {
+                            backgroundColor: isExpanded
+                              ? C.accentIndigo
+                              : C.bgCardAlt,
+                          },
                         ]}
                       >
-                        <Ionicons name="eye-outline" size={14} color="#FFFFFF" />
+                        <Ionicons
+                          name={isExpanded ? 'chevron-up' : 'eye-outline'}
+                          size={14}
+                          color={isExpanded ? '#FFFFFF' : C.text}
+                        />
                         <Text
                           style={{
-                            color: '#FFFFFF',
+                            color: isExpanded ? '#FFFFFF' : C.text,
                             fontSize: sf(11.5, fontScale),
                             fontWeight: '800',
                           }}
                         >
-                          عرض
+                          {isExpanded ? 'إخفاء' : 'عرض'}
                         </Text>
                       </TouchableOpacity>
                     </View>
@@ -1182,437 +1139,507 @@ export default function TeacherView({
                       </View>
                     </View>
                   </View>
+
+                  {/* عرض تفاصيل الدرس والأسئلة مدمج مباشرة داخل نفس الشاشة */}
+                  {isExpanded && (
+                    <View
+                      style={[
+                        styles.inlineDetailBox,
+                        {
+                          backgroundColor: C.bgCardAlt,
+                          borderColor: C.border,
+                        },
+                      ]}
+                    >
+                      {!!les.audioPreview && (
+                        <TouchableOpacity
+                          onPress={() => handleTogglePlayAudio(les.audioPreview)}
+                          style={[
+                            styles.primaryBtn,
+                            { backgroundColor: C.accentPurple },
+                          ]}
+                        >
+                          <Ionicons
+                            name={isPlayingAudio ? 'stop-circle' : 'play-circle'}
+                            size={18}
+                            color="#FFFFFF"
+                          />
+                          <Text
+                            style={{
+                              color: '#FFFFFF',
+                              fontSize: sf(12.5, fontScale),
+                              fontWeight: '800',
+                            }}
+                          >
+                            {isPlayingAudio ? 'إيقاف الصوت' : 'تشغيل الصوت'}
+                          </Text>
+                        </TouchableOpacity>
+                      )}
+
+                      {imgs.length > 0 && (
+                        <ScrollView
+                          horizontal
+                          showsHorizontalScrollIndicator={false}
+                          contentContainerStyle={{ gap: 8 }}
+                        >
+                          {imgs.map((uri, i) => (
+                            <TouchableOpacity
+                              key={i}
+                              onPress={() => setZoomImageUri(uri)}
+                            >
+                              <Image
+                                source={{ uri }}
+                                style={styles.previewImg}
+                              />
+                            </TouchableOpacity>
+                          ))}
+                        </ScrollView>
+                      )}
+
+                      {!!les.pdfPreview && (
+                        <TouchableOpacity
+                          onPress={() => handleOpenPdfNative(les.pdfPreview)}
+                          style={[
+                            styles.primaryBtn,
+                            { backgroundColor: C.badgeAmberBg },
+                          ]}
+                        >
+                          <Ionicons
+                            name="document-text"
+                            size={16}
+                            color={C.badgeAmberText}
+                          />
+                          <Text
+                            style={{
+                              color: C.badgeAmberText,
+                              fontSize: sf(12.5, fontScale),
+                              fontWeight: '800',
+                            }}
+                          >
+                            فتح PDF
+                          </Text>
+                        </TouchableOpacity>
+                      )}
+
+                      {!!les.aiSummary && (
+                        <Text
+                          style={{
+                            color: C.text,
+                            fontSize: sf(13, fontScale),
+                            textAlign: 'right',
+                            lineHeight: sf(21, fontScale),
+                          }}
+                        >
+                          {les.aiSummary}
+                        </Text>
+                      )}
+
+                      {(les.aiKeyPoints || []).length > 0 && (
+                        <View style={{ gap: 3 }}>
+                          {(les.aiKeyPoints || []).map((pt, i) => (
+                            <Text
+                              key={i}
+                              style={{
+                                color: C.textSecondary,
+                                fontSize: sf(12, fontScale),
+                                textAlign: 'right',
+                                lineHeight: sf(19, fontScale),
+                              }}
+                            >
+                              • {pt}
+                            </Text>
+                          ))}
+                        </View>
+                      )}
+
+                      {/* الأسئلة المدمجة */}
+                      <View
+                        style={[
+                          styles.inlineQuestionsWrap,
+                          { borderTopColor: C.border },
+                        ]}
+                      >
+                        <View style={styles.qHeaderRow}>
+                          <TouchableOpacity
+                            onPress={() => {
+                              setEditingQKey(`${les.id}_new`);
+                              setQDraft({
+                                question: '',
+                                options: ['', '', '', ''],
+                                correctIndex: 0,
+                                explanation: '',
+                                difficulty: 'متوسط',
+                              });
+                            }}
+                            style={[
+                              styles.playChip,
+                              { backgroundColor: C.accentEmerald },
+                            ]}
+                          >
+                            <Ionicons name="add" size={14} color="#FFFFFF" />
+                            <Text
+                              style={{
+                                color: '#FFFFFF',
+                                fontSize: sf(11, fontScale),
+                                fontWeight: '800',
+                              }}
+                            >
+                              سؤال
+                            </Text>
+                          </TouchableOpacity>
+                          <Text
+                            style={{
+                              color: C.text,
+                              fontSize: sf(13, fontScale),
+                              fontWeight: '800',
+                            }}
+                          >
+                            الأسئلة ({(les.aiQuestions || []).length})
+                          </Text>
+                        </View>
+
+                        {(les.aiQuestions || []).map((q, idx) => {
+                          const qKey = `${les.id}_${idx}`;
+                          if (editingQKey === qKey && qDraft) {
+                            return (
+                              <View
+                                key={idx}
+                                style={[
+                                  styles.qItem,
+                                  {
+                                    backgroundColor: C.bgCard,
+                                    borderColor: C.accentIndigo,
+                                  },
+                                ]}
+                              >
+                                <TextInput
+                                  value={qDraft.question}
+                                  onChangeText={(v) =>
+                                    setQDraft({ ...qDraft, question: v })
+                                  }
+                                  placeholder="السؤال..."
+                                  placeholderTextColor={C.textMuted}
+                                  textAlign="right"
+                                  style={[
+                                    styles.inputBox,
+                                    {
+                                      backgroundColor: C.bgInput,
+                                      borderColor: C.borderStrong,
+                                      color: C.text,
+                                      fontSize: sf(12.5, fontScale),
+                                    },
+                                  ]}
+                                />
+                                {(qDraft.options || []).map((opt, oi) => (
+                                  <View key={oi} style={styles.optEditRow}>
+                                    <TouchableOpacity
+                                      onPress={() =>
+                                        setQDraft({
+                                          ...qDraft,
+                                          correctIndex: oi,
+                                        })
+                                      }
+                                      style={[
+                                        styles.correctToggle,
+                                        {
+                                          backgroundColor:
+                                            qDraft.correctIndex === oi
+                                              ? C.accentEmerald
+                                              : C.bgCardAlt,
+                                        },
+                                      ]}
+                                    >
+                                      <Ionicons
+                                        name="checkmark"
+                                        size={14}
+                                        color={
+                                          qDraft.correctIndex === oi
+                                            ? '#FFFFFF'
+                                            : C.textMuted
+                                        }
+                                      />
+                                    </TouchableOpacity>
+                                    <TextInput
+                                      value={opt}
+                                      onChangeText={(v) => {
+                                        const opts = [...qDraft.options];
+                                        opts[oi] = v;
+                                        setQDraft({ ...qDraft, options: opts });
+                                      }}
+                                      placeholder={`خيار ${oi + 1}`}
+                                      placeholderTextColor={C.textMuted}
+                                      textAlign="right"
+                                      style={[
+                                        styles.inputBox,
+                                        {
+                                          flex: 1,
+                                          backgroundColor: C.bgInput,
+                                          borderColor:
+                                            qDraft.correctIndex === oi
+                                              ? C.accentEmerald
+                                              : C.borderStrong,
+                                          color: C.text,
+                                          fontSize: sf(12, fontScale),
+                                        },
+                                      ]}
+                                    />
+                                  </View>
+                                ))}
+                                <View style={styles.rowBtns}>
+                                  <TouchableOpacity
+                                    onPress={() => {
+                                      setEditingQKey(null);
+                                      setQDraft(null);
+                                    }}
+                                    style={[
+                                      styles.mediaActionBtn,
+                                      { backgroundColor: C.bgCardAlt },
+                                    ]}
+                                  >
+                                    <Text
+                                      style={{
+                                        color: C.textSecondary,
+                                        fontSize: sf(12, fontScale),
+                                        fontWeight: '800',
+                                      }}
+                                    >
+                                      إلغاء
+                                    </Text>
+                                  </TouchableOpacity>
+                                  <TouchableOpacity
+                                    onPress={() =>
+                                      handleSaveInlineQuestion(les, idx)
+                                    }
+                                    style={[
+                                      styles.mediaActionBtn,
+                                      { backgroundColor: C.accentEmerald },
+                                    ]}
+                                  >
+                                    <Text
+                                      style={{
+                                        color: '#FFFFFF',
+                                        fontSize: sf(12, fontScale),
+                                        fontWeight: '800',
+                                      }}
+                                    >
+                                      حفظ
+                                    </Text>
+                                  </TouchableOpacity>
+                                </View>
+                              </View>
+                            );
+                          }
+
+                          return (
+                            <View
+                              key={idx}
+                              style={[
+                                styles.qItem,
+                                {
+                                  backgroundColor: C.bgCard,
+                                  borderColor: C.border,
+                                },
+                              ]}
+                            >
+                              <View style={styles.qItemTop}>
+                                <View style={{ flexDirection: 'row', gap: 5 }}>
+                                  <TouchableOpacity
+                                    onPress={() =>
+                                      handleDeleteQuestion(les, idx)
+                                    }
+                                    style={[
+                                      styles.miniBtn,
+                                      { backgroundColor: C.badgeRoseBg },
+                                    ]}
+                                  >
+                                    <Ionicons
+                                      name="trash-outline"
+                                      size={13}
+                                      color={C.accentRose}
+                                    />
+                                  </TouchableOpacity>
+                                  <TouchableOpacity
+                                    onPress={() => {
+                                      setEditingQKey(qKey);
+                                      const opts = Array.isArray(q.options)
+                                        ? [...q.options]
+                                        : [];
+                                      while (opts.length < 4) opts.push('');
+                                      setQDraft({
+                                        ...JSON.parse(JSON.stringify(q)),
+                                        options: opts.slice(0, 4),
+                                      });
+                                    }}
+                                    style={[
+                                      styles.miniBtn,
+                                      { backgroundColor: C.badgeAmberBg },
+                                    ]}
+                                  >
+                                    <Ionicons
+                                      name="create-outline"
+                                      size={13}
+                                      color={C.badgeAmberText}
+                                    />
+                                  </TouchableOpacity>
+                                </View>
+                                <Text
+                                  style={{
+                                    color: C.text,
+                                    fontSize: sf(12.5, fontScale),
+                                    fontWeight: '700',
+                                    flex: 1,
+                                    textAlign: 'right',
+                                  }}
+                                >
+                                  {idx + 1}. {q.question}
+                                </Text>
+                              </View>
+                              <Text
+                                style={{
+                                  color: C.accentEmerald,
+                                  fontSize: sf(11.5, fontScale),
+                                  fontWeight: '700',
+                                  textAlign: 'right',
+                                }}
+                              >
+                                ✓ {q.options?.[q.correctIndex]}
+                              </Text>
+                            </View>
+                          );
+                        })}
+
+                        {editingQKey === `${les.id}_new` && qDraft && (
+                          <View
+                            style={[
+                              styles.qItem,
+                              {
+                                backgroundColor: C.bgCard,
+                                borderColor: C.accentEmerald,
+                              },
+                            ]}
+                          >
+                            <TextInput
+                              value={qDraft.question}
+                              onChangeText={(v) =>
+                                setQDraft({ ...qDraft, question: v })
+                              }
+                              placeholder="نص السؤال..."
+                              placeholderTextColor={C.textMuted}
+                              textAlign="right"
+                              style={[
+                                styles.inputBox,
+                                {
+                                  backgroundColor: C.bgInput,
+                                  borderColor: C.borderStrong,
+                                  color: C.text,
+                                  fontSize: sf(12.5, fontScale),
+                                },
+                              ]}
+                            />
+                            {(qDraft.options || []).map((opt, oi) => (
+                              <View key={oi} style={styles.optEditRow}>
+                                <TouchableOpacity
+                                  onPress={() =>
+                                    setQDraft({ ...qDraft, correctIndex: oi })
+                                  }
+                                  style={[
+                                    styles.correctToggle,
+                                    {
+                                      backgroundColor:
+                                        qDraft.correctIndex === oi
+                                          ? C.accentEmerald
+                                          : C.bgCardAlt,
+                                    },
+                                  ]}
+                                >
+                                  <Ionicons
+                                    name="checkmark"
+                                    size={14}
+                                    color={
+                                      qDraft.correctIndex === oi
+                                        ? '#FFFFFF'
+                                        : C.textMuted
+                                    }
+                                  />
+                                </TouchableOpacity>
+                                <TextInput
+                                  value={opt}
+                                  onChangeText={(v) => {
+                                    const opts = [...qDraft.options];
+                                    opts[oi] = v;
+                                    setQDraft({ ...qDraft, options: opts });
+                                  }}
+                                  placeholder={`خيار ${oi + 1}`}
+                                  placeholderTextColor={C.textMuted}
+                                  textAlign="right"
+                                  style={[
+                                    styles.inputBox,
+                                    {
+                                      flex: 1,
+                                      backgroundColor: C.bgInput,
+                                      borderColor:
+                                        qDraft.correctIndex === oi
+                                          ? C.accentEmerald
+                                          : C.borderStrong,
+                                      color: C.text,
+                                      fontSize: sf(12, fontScale),
+                                    },
+                                  ]}
+                                />
+                              </View>
+                            ))}
+                            <View style={styles.rowBtns}>
+                              <TouchableOpacity
+                                onPress={() => {
+                                  setEditingQKey(null);
+                                  setQDraft(null);
+                                }}
+                                style={[
+                                  styles.mediaActionBtn,
+                                  { backgroundColor: C.bgCardAlt },
+                                ]}
+                              >
+                                <Text
+                                  style={{
+                                    color: C.textSecondary,
+                                    fontSize: sf(12, fontScale),
+                                    fontWeight: '800',
+                                  }}
+                                >
+                                  إلغاء
+                                </Text>
+                              </TouchableOpacity>
+                              <TouchableOpacity
+                                onPress={() =>
+                                  handleSaveInlineQuestion(les, -1)
+                                }
+                                style={[
+                                  styles.mediaActionBtn,
+                                  { backgroundColor: C.accentEmerald },
+                                ]}
+                              >
+                                <Text
+                                  style={{
+                                    color: '#FFFFFF',
+                                    fontSize: sf(12, fontScale),
+                                    fontWeight: '800',
+                                  }}
+                                >
+                                  إضافة
+                                </Text>
+                              </TouchableOpacity>
+                            </View>
+                          </View>
+                        )}
+                      </View>
+                    </View>
+                  )}
                 </View>
               );
             })
           )}
         </View>
       </ScrollView>
-
-      {/* نافذة عرض الدرس والأسئلة */}
-      <Modal
-        visible={!!previewLesson}
-        animationType="slide"
-        onRequestClose={() => {
-          stopAllAudioAndSpeech();
-          setIsPlayingAudio(false);
-          setPreviewLessonId(null);
-        }}
-      >
-        <SafeAreaView
-          style={[styles.container, { backgroundColor: C.bg }]}
-          edges={['top', 'bottom', 'left', 'right']}
-        >
-          <View
-            style={[
-              styles.header,
-              { backgroundColor: C.headerBg, borderBottomColor: C.border },
-            ]}
-          >
-            <TouchableOpacity
-              onPress={() => {
-                stopAllAudioAndSpeech();
-                setIsPlayingAudio(false);
-                setPreviewLessonId(null);
-              }}
-              style={[styles.iconBtn, { backgroundColor: C.bgCardAlt }]}
-            >
-              <Ionicons name="close" size={20} color={C.text} />
-            </TouchableOpacity>
-            <Text
-              style={{
-                color: C.text,
-                fontSize: sf(14.5, fontScale),
-                fontWeight: '800',
-                flex: 1,
-                textAlign: 'right',
-                marginRight: 10,
-              }}
-              numberOfLines={1}
-            >
-              {previewLesson?.title}
-            </Text>
-          </View>
-
-          <ScrollView contentContainerStyle={styles.scrollContent}>
-            {previewLesson && (
-              <View style={{ gap: 12 }}>
-                {!!previewLesson.audioPreview && (
-                  <TouchableOpacity
-                    onPress={() =>
-                      handleTogglePlayAudio(previewLesson.audioPreview)
-                    }
-                    style={[
-                      styles.primaryBtn,
-                      { backgroundColor: C.accentPurple },
-                    ]}
-                  >
-                    <Ionicons
-                      name={isPlayingAudio ? 'stop-circle' : 'play-circle'}
-                      size={19}
-                      color="#FFFFFF"
-                    />
-                    <Text
-                      style={{
-                        color: '#FFFFFF',
-                        fontSize: sf(13, fontScale),
-                        fontWeight: '800',
-                      }}
-                    >
-                      {isPlayingAudio ? 'إيقاف الصوت' : 'تشغيل التسجيل'}
-                    </Text>
-                  </TouchableOpacity>
-                )}
-
-                {getLessonImagesList(previewLesson).length > 0 && (
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={{ gap: 10 }}
-                  >
-                    {getLessonImagesList(previewLesson).map((uri, i) => (
-                      <TouchableOpacity
-                        key={i}
-                        onPress={() => setZoomImageUri(uri)}
-                      >
-                        <Image source={{ uri }} style={styles.previewImg} />
-                      </TouchableOpacity>
-                    ))}
-                  </ScrollView>
-                )}
-
-                {!!previewLesson.pdfPreview && (
-                  <TouchableOpacity
-                    onPress={() => handleOpenPdfNative(previewLesson.pdfPreview)}
-                    style={[
-                      styles.primaryBtn,
-                      { backgroundColor: C.badgeAmberBg },
-                    ]}
-                  >
-                    <Ionicons
-                      name="document-text"
-                      size={17}
-                      color={C.badgeAmberText}
-                    />
-                    <Text
-                      style={{
-                        color: C.badgeAmberText,
-                        fontSize: sf(13, fontScale),
-                        fontWeight: '800',
-                      }}
-                    >
-                      فتح PDF
-                    </Text>
-                  </TouchableOpacity>
-                )}
-
-                <View
-                  style={[
-                    styles.card,
-                    { backgroundColor: C.bgCard, borderColor: C.border },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.sectionTitle,
-                      { color: C.accentIndigo, fontSize: sf(13.5, fontScale) },
-                    ]}
-                  >
-                    الملخص
-                  </Text>
-                  <Text
-                    style={{
-                      color: C.text,
-                      fontSize: sf(13.5, fontScale),
-                      textAlign: 'right',
-                      lineHeight: sf(22, fontScale),
-                    }}
-                  >
-                    {previewLesson.aiSummary}
-                  </Text>
-                  {(previewLesson.aiKeyPoints || []).map((pt, i) => (
-                    <Text
-                      key={i}
-                      style={{
-                        color: C.textSecondary,
-                        fontSize: sf(12.5, fontScale),
-                        textAlign: 'right',
-                        lineHeight: sf(20, fontScale),
-                      }}
-                    >
-                      • {pt}
-                    </Text>
-                  ))}
-                </View>
-
-                <View
-                  style={[
-                    styles.card,
-                    { backgroundColor: C.bgCard, borderColor: C.border },
-                  ]}
-                >
-                  <View style={styles.qHeaderRow}>
-                    <TouchableOpacity
-                      onPress={() => {
-                        setEditingQIdx(-1);
-                        setQDraft({
-                          question: '',
-                          options: ['', '', '', ''],
-                          correctIndex: 0,
-                          explanation: '',
-                          difficulty: 'متوسط',
-                        });
-                      }}
-                      style={[
-                        styles.playChip,
-                        { backgroundColor: C.accentEmerald },
-                      ]}
-                    >
-                      <Ionicons name="add" size={15} color="#FFFFFF" />
-                      <Text
-                        style={{
-                          color: '#FFFFFF',
-                          fontSize: sf(11.5, fontScale),
-                          fontWeight: '800',
-                        }}
-                      >
-                        سؤال
-                      </Text>
-                    </TouchableOpacity>
-                    <Text
-                      style={{
-                        color: C.text,
-                        fontSize: sf(13.5, fontScale),
-                        fontWeight: '800',
-                      }}
-                    >
-                      الأسئلة ({(previewLesson.aiQuestions || []).length})
-                    </Text>
-                  </View>
-
-                  {(previewLesson.aiQuestions || []).map((q, idx) => (
-                    <View
-                      key={idx}
-                      style={[
-                        styles.qItem,
-                        { backgroundColor: C.bgCardAlt, borderColor: C.border },
-                      ]}
-                    >
-                      <View style={styles.qItemTop}>
-                        <View style={{ flexDirection: 'row', gap: 5 }}>
-                          <TouchableOpacity
-                            onPress={() => handleDeleteQuestion(idx)}
-                            style={[
-                              styles.miniBtn,
-                              { backgroundColor: C.badgeRoseBg },
-                            ]}
-                          >
-                            <Ionicons
-                              name="trash-outline"
-                              size={14}
-                              color={C.accentRose}
-                            />
-                          </TouchableOpacity>
-                          <TouchableOpacity
-                            onPress={() => {
-                              setEditingQIdx(idx);
-                              setQDraft(JSON.parse(JSON.stringify(q)));
-                            }}
-                            style={[
-                              styles.miniBtn,
-                              { backgroundColor: C.badgeAmberBg },
-                            ]}
-                          >
-                            <Ionicons
-                              name="create-outline"
-                              size={14}
-                              color={C.badgeAmberText}
-                            />
-                          </TouchableOpacity>
-                        </View>
-                        <Text
-                          style={{
-                            color: C.text,
-                            fontSize: sf(13, fontScale),
-                            fontWeight: '700',
-                            flex: 1,
-                            textAlign: 'right',
-                          }}
-                        >
-                          {idx + 1}. {q.question}
-                        </Text>
-                      </View>
-                      {(q.options || []).map((opt, oi) => (
-                        <Text
-                          key={oi}
-                          style={{
-                            color:
-                              oi === q.correctIndex
-                                ? C.accentEmerald
-                                : C.textMuted,
-                            fontSize: sf(12, fontScale),
-                            fontWeight: oi === q.correctIndex ? '800' : '500',
-                            textAlign: 'right',
-                          }}
-                        >
-                          {oi === q.correctIndex ? '✓ ' : '• '}
-                          {opt}
-                        </Text>
-                      ))}
-                    </View>
-                  ))}
-                </View>
-              </View>
-            )}
-          </ScrollView>
-        </SafeAreaView>
-      </Modal>
-
-      {/* نافذة إضافة / تعديل سؤال */}
-      <Modal
-        visible={qDraft !== null}
-        transparent
-        animationType="fade"
-        onRequestClose={() => {
-          setQDraft(null);
-          setEditingQIdx(null);
-        }}
-      >
-        <View style={[styles.modalOverlay, { backgroundColor: C.bgOverlay }]}>
-          <ScrollView
-            contentContainerStyle={{
-              flexGrow: 1,
-              justifyContent: 'center',
-              width: '100%',
-            }}
-            style={{ width: '100%' }}
-          >
-            {qDraft && (
-              <View
-                style={[
-                  styles.modalCard,
-                  { backgroundColor: C.bgCard, borderColor: C.borderStrong },
-                ]}
-              >
-                <Text
-                  style={{
-                    color: C.text,
-                    fontSize: sf(14.5, fontScale),
-                    fontWeight: '800',
-                    textAlign: 'right',
-                  }}
-                >
-                  {editingQIdx === -1 ? 'سؤال جديد' : 'تعديل السؤال'}
-                </Text>
-                <TextInput
-                  value={qDraft.question}
-                  onChangeText={(v) => setQDraft({ ...qDraft, question: v })}
-                  placeholder="نص السؤال..."
-                  placeholderTextColor={C.textMuted}
-                  textAlign="right"
-                  multiline
-                  style={[
-                    styles.inputBox,
-                    {
-                      backgroundColor: C.bgInput,
-                      borderColor: C.borderStrong,
-                      color: C.text,
-                      fontSize: sf(13, fontScale),
-                    },
-                  ]}
-                />
-                {(qDraft.options || []).map((opt, oi) => (
-                  <View key={oi} style={styles.optEditRow}>
-                    <TouchableOpacity
-                      onPress={() => setQDraft({ ...qDraft, correctIndex: oi })}
-                      style={[
-                        styles.correctToggle,
-                        {
-                          backgroundColor:
-                            qDraft.correctIndex === oi
-                              ? C.accentEmerald
-                              : C.bgCardAlt,
-                        },
-                      ]}
-                    >
-                      <Ionicons
-                        name="checkmark"
-                        size={15}
-                        color={
-                          qDraft.correctIndex === oi ? '#FFFFFF' : C.textMuted
-                        }
-                      />
-                    </TouchableOpacity>
-                    <TextInput
-                      value={opt}
-                      onChangeText={(v) => {
-                        const opts = [...qDraft.options];
-                        opts[oi] = v;
-                        setQDraft({ ...qDraft, options: opts });
-                      }}
-                      placeholder={`الخيار ${oi + 1}`}
-                      placeholderTextColor={C.textMuted}
-                      textAlign="right"
-                      style={[
-                        styles.inputBox,
-                        {
-                          flex: 1,
-                          backgroundColor: C.bgInput,
-                          borderColor:
-                            qDraft.correctIndex === oi
-                              ? C.accentEmerald
-                              : C.borderStrong,
-                          color: C.text,
-                          fontSize: sf(13, fontScale),
-                        },
-                      ]}
-                    />
-                  </View>
-                ))}
-                <View style={styles.rowBtns}>
-                  <TouchableOpacity
-                    onPress={() => {
-                      setQDraft(null);
-                      setEditingQIdx(null);
-                    }}
-                    style={[
-                      styles.mediaActionBtn,
-                      { backgroundColor: C.bgCardAlt },
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        color: C.textSecondary,
-                        fontSize: sf(13, fontScale),
-                        fontWeight: '800',
-                      }}
-                    >
-                      إلغاء
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={handleSaveQuestionDraft}
-                    style={[
-                      styles.mediaActionBtn,
-                      { backgroundColor: C.accentEmerald },
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        color: '#FFFFFF',
-                        fontSize: sf(13, fontScale),
-                        fontWeight: '800',
-                      }}
-                    >
-                      حفظ
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            )}
-          </ScrollView>
-        </View>
-      </Modal>
 
       {/* نافذة تعديل الدرس */}
       <Modal
@@ -2015,17 +2042,13 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 1,
     padding: 14,
-    gap: 11,
+    gap: 10,
     ...APPLE_CARD_SHADOW,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
   },
   cardTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'flex-end',
     gap: 8,
   },
   dotAccent: {
@@ -2033,27 +2056,19 @@ const styles = StyleSheet.create({
     height: 8,
     borderRadius: 4,
   },
-  collapsePill: {
-    width: 30,
-    height: 30,
-    borderRadius: 10,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   sectionTitle: { fontWeight: '800', textAlign: 'right' },
   inputBox: {
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 9,
     fontWeight: '600',
   },
   textArea: {
     borderWidth: 1,
     borderRadius: 12,
     padding: 12,
-    minHeight: 74,
+    minHeight: 72,
     fontWeight: '500',
   },
   attachBar: {
@@ -2080,7 +2095,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   thumbWrap: { position: 'relative' },
-  thumbImg: { width: 72, height: 72, borderRadius: 12 },
+  thumbImg: { width: 70, height: 70, borderRadius: 12 },
   thumbDelBtn: {
     position: 'absolute',
     top: 3,
@@ -2103,8 +2118,8 @@ const styles = StyleSheet.create({
   },
   thumbIndexText: { color: '#fff', fontSize: 10, fontWeight: '800' },
   addMoreThumb: {
-    width: 72,
-    height: 72,
+    width: 70,
+    height: 70,
     borderRadius: 12,
     borderWidth: 1,
     borderStyle: 'dashed',
@@ -2135,10 +2150,7 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 2,
   },
-  qChipsRow: {
-    flexDirection: 'row',
-    gap: 5,
-  },
+  qChipsRow: { flexDirection: 'row', gap: 5 },
   qCountChip: {
     width: 32,
     height: 36,
@@ -2156,9 +2168,7 @@ const styles = StyleSheet.create({
     height: 40,
     borderRadius: 12,
   },
-  lessonsSection: {
-    gap: 10,
-  },
+  lessonsSection: { gap: 10 },
   lessonsHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2180,7 +2190,7 @@ const styles = StyleSheet.create({
   emptyCard: {
     borderRadius: 18,
     borderWidth: 1,
-    paddingVertical: 24,
+    paddingVertical: 22,
     alignItems: 'center',
     gap: 6,
   },
@@ -2188,6 +2198,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     borderWidth: 1,
     padding: 13,
+    gap: 10,
     ...APPLE_SOFT_SHADOW,
   },
   lessonTopRow: {
@@ -2212,7 +2223,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row-reverse',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 11,
+    paddingHorizontal: 10,
     height: 32,
     borderRadius: 10,
   },
@@ -2228,15 +2239,26 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     overflow: 'hidden',
   },
+  inlineDetailBox: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 12,
+    gap: 10,
+  },
+  inlineQuestionsWrap: {
+    borderTopWidth: 1,
+    paddingTop: 10,
+    gap: 8,
+  },
   primaryBtn: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 11,
+    paddingVertical: 10,
     borderRadius: 12,
   },
-  previewImg: { width: 140, height: 140, borderRadius: 13 },
+  previewImg: { width: 110, height: 110, borderRadius: 12 },
   qHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2244,19 +2266,18 @@ const styles = StyleSheet.create({
   },
   qItem: {
     borderWidth: 1,
-    borderRadius: 13,
+    borderRadius: 12,
     padding: 10,
-    gap: 4,
+    gap: 5,
   },
   qItemTop: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 8,
-    marginBottom: 3,
   },
   miniBtn: {
-    width: 28,
-    height: 28,
+    width: 26,
+    height: 26,
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
@@ -2285,18 +2306,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    paddingVertical: 10,
-    borderRadius: 11,
+    paddingVertical: 9,
+    borderRadius: 10,
   },
   optEditRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 7,
   },
   correctToggle: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
+    width: 30,
+    height: 30,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
   },

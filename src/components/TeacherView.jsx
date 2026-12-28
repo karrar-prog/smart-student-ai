@@ -15,8 +15,6 @@ import {
   Mic,
   Square,
   Pencil,
-  Plus,
-  ChevronUp,
   Search,
   Music,
 } from 'lucide-react';
@@ -49,8 +47,7 @@ export default function TeacherView({
   onToggleTheme,
   onLogout,
 }) {
-  // واجهة واحدة موحّدة: بطاقة درس جديد قابلة للطي + قائمة الدروس أسفلها
-  const [composerOpen, setComposerOpen] = useState(true);
+  // واجهة واحدة طبيعية: نموذج النشر ظاهر مباشرة + قائمة الدروس أسفله
   const [lessonSearch, setLessonSearch] = useState('');
 
   const [lessonTitle, setLessonTitle] = useState('');
@@ -893,25 +890,12 @@ export default function TeacherView({
 
       {/* واجهة واحدة موحدة: إنشاء درس ديناميكي + الدروس المنشورة معاً */}
       <div className="p-4 space-y-4 flex-1 min-h-0 overflow-y-auto custom-scroll">
-        {/* 1. بطاقة درس جديد */}
+        {/* 1. درس جديد (ظاهر مباشرة بدون زر فتح وإغلاق) */}
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
-          <button
-            type="button"
-            onClick={() => setComposerOpen((prev) => !prev)}
-            className="w-full flex items-center justify-between cursor-pointer"
-          >
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-400" />
-              <h2 className="text-xs font-black text-white">درس جديد</h2>
-            </div>
-            <span className="w-7 h-7 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-center text-slate-400">
-              {composerOpen ? (
-                <ChevronUp className="w-4 h-4" />
-              ) : (
-                <Plus className="w-4 h-4 text-emerald-400" />
-              )}
-            </span>
-          </button>
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-emerald-400" />
+            <h2 className="text-xs font-black text-white">درس جديد</h2>
+          </div>
 
           {successBanner && (
             <div className="bg-emerald-500/15 text-emerald-300 text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-2">
@@ -920,8 +904,7 @@ export default function TeacherView({
             </div>
           )}
 
-          {composerOpen && (
-            <form onSubmit={handlePublishLesson} className="space-y-2.5">
+          <form onSubmit={handlePublishLesson} className="space-y-2.5">
               <input
                 type="text"
                 required
@@ -1136,7 +1119,6 @@ export default function TeacherView({
                 </button>
               </div>
             </form>
-          )}
         </div>
 
         {/* 2. قائمة الدروس المنشورة في نفس الواجهة */}

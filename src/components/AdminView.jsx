@@ -34,7 +34,6 @@ export default function AdminView({
   onLogout,
 }) {
   const [activeTab, setActiveTab] = useState('schools'); // 'schools' | 'students'
-  const [openForm, setOpenForm] = useState(null); // null | 'school' | 'stage' | 'subject'
 
   const [selectedSchoolId, setSelectedSchoolId] = useState(
     dbState.schools[0]?.id || null
@@ -144,9 +143,6 @@ export default function AdminView({
       .map((entry) => entry.std);
   })();
 
-  const toggleForm = (key) =>
-    setOpenForm((prev) => (prev === key ? null : key));
-
   const handleSelectSchool = (schoolId) => {
     setSelectedSchoolId(schoolId);
     const firstStage = dbState.stages.find((st) => st.schoolId === schoolId);
@@ -190,7 +186,6 @@ export default function AdminView({
     setNewSchoolCity('');
     setSelectedSchoolId(created.id);
     setSelectedStageId(null);
-    setOpenForm(null);
   };
 
   const handleCreateStage = (e) => {
@@ -199,7 +194,6 @@ export default function AdminView({
     const created = addStage({ schoolId: activeSchoolId, name: newStageName });
     setNewStageName('');
     setSelectedStageId(created.id);
-    setOpenForm(null);
   };
 
   const handleCreateSubject = (e) => {
@@ -226,7 +220,6 @@ export default function AdminView({
     setNewTeacherName('');
     setNewTeacherUser('');
     setNewTeacherPass('123');
-    setOpenForm(null);
   };
 
   const getSchoolName = (id) =>
@@ -301,7 +294,7 @@ export default function AdminView({
         </div>
       )}
 
-      {/* هيدر كلاسيكي مختصر */}
+      {/* هيدر كلاسيكي مرتب */}
       <div className="bg-slate-900 border-b border-slate-800 px-4 py-3 shrink-0 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-sm">
@@ -346,7 +339,7 @@ export default function AdminView({
         </div>
       </div>
 
-      {/* شريط تبويب كلاسيكي نظيف */}
+      {/* شريط التبويب */}
       <div className="px-4 py-2.5 bg-slate-900/60 border-b border-slate-800 shrink-0">
         <div className="grid grid-cols-2 gap-1.5 bg-slate-950 p-1 rounded-2xl border border-slate-800">
           <button
@@ -382,7 +375,6 @@ export default function AdminView({
         </div>
       </div>
 
-      {/* المحتوى */}
       <div className="p-4 space-y-3.5 flex-1 min-h-0 overflow-y-auto custom-scroll">
         {activeTab === 'students' ? (
           <div className="space-y-3.5">
@@ -433,12 +425,11 @@ export default function AdminView({
               <div className="bg-slate-900/70 border border-slate-800 rounded-xl py-2.5 px-3 flex items-center justify-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                 <span className="text-xs font-bold text-slate-300">
-                  لا توجد طلبات معلقة
+                  لا توجد طلبات
                 </span>
               </div>
             )}
 
-            {/* البحث الذكي عن الطلاب */}
             <div className="bg-slate-900 border border-slate-800 focus-within:border-indigo-500 rounded-2xl px-3.5 py-2.5 flex items-center gap-2 transition">
               <Search className="w-4 h-4 text-indigo-400 shrink-0" />
               <input
@@ -510,26 +501,12 @@ export default function AdminView({
           <div className="space-y-3.5">
             {/* 1. المدارس */}
             <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-xs font-black text-white">
-                  المدارس{' '}
-                  <span className="text-slate-400 font-bold">
-                    ({dbState.schools.length})
-                  </span>
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => toggleForm('school')}
-                  className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-[11px] font-black flex items-center gap-1 cursor-pointer transition"
-                >
-                  {openForm === 'school' ? (
-                    <X className="w-3.5 h-3.5" />
-                  ) : (
-                    <Plus className="w-3.5 h-3.5" />
-                  )}
-                  <span>{openForm === 'school' ? 'إغلاق' : 'إضافة'}</span>
-                </button>
-              </div>
+              <h2 className="text-xs font-black text-white">
+                المدارس{' '}
+                <span className="text-slate-400 font-bold">
+                  ({dbState.schools.length})
+                </span>
+              </h2>
 
               <div className="flex flex-wrap gap-2">
                 {dbState.schools.map((sch) => {
@@ -566,65 +543,43 @@ export default function AdminView({
                 })}
               </div>
 
-              {openForm === 'school' && (
-                <form
-                  onSubmit={handleCreateSchool}
-                  className="pt-2 border-t border-slate-800 flex gap-2"
+              <form onSubmit={handleCreateSchool} className="flex gap-2">
+                <input
+                  type="text"
+                  required
+                  value={newSchoolName}
+                  onChange={(e) => setNewSchoolName(e.target.value)}
+                  placeholder="اسم المدرسة"
+                  className="flex-1 bg-slate-950 border border-slate-800 focus:border-amber-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
+                />
+                <input
+                  type="text"
+                  value={newSchoolCity}
+                  onChange={(e) => setNewSchoolCity(e.target.value)}
+                  placeholder="المدينة"
+                  className="w-24 bg-slate-950 border border-slate-800 focus:border-amber-500 rounded-xl px-2.5 py-2 text-xs text-white outline-none"
+                />
+                <button
+                  type="submit"
+                  className="btn-3d-amber text-white font-black text-xs px-3 py-2 rounded-xl flex items-center justify-center shrink-0 cursor-pointer"
+                  title="إضافة"
                 >
-                  <input
-                    type="text"
-                    required
-                    value={newSchoolName}
-                    onChange={(e) => setNewSchoolName(e.target.value)}
-                    placeholder="اسم المدرسة"
-                    className="flex-1 bg-slate-950 border border-slate-800 focus:border-amber-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
-                  />
-                  <input
-                    type="text"
-                    value={newSchoolCity}
-                    onChange={(e) => setNewSchoolCity(e.target.value)}
-                    placeholder="المدينة"
-                    className="w-24 bg-slate-950 border border-slate-800 focus:border-amber-500 rounded-xl px-2.5 py-2 text-xs text-white outline-none"
-                  />
-                  <button
-                    type="submit"
-                    className="btn-3d-amber text-white font-black text-xs px-3.5 py-2 rounded-xl shrink-0 cursor-pointer"
-                  >
-                    حفظ
-                  </button>
-                </form>
-              )}
+                  <Plus className="w-4 h-4" />
+                </button>
+              </form>
             </div>
 
             {/* 2. المراحل */}
             {currentSchool && (
               <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-xs font-black text-white truncate">
-                    المراحل{' '}
-                    <span className="text-slate-400 font-bold">
-                      • {currentSchool.name}
-                    </span>
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => toggleForm('stage')}
-                    className="px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 text-[11px] font-black flex items-center gap-1 shrink-0 cursor-pointer transition"
-                  >
-                    {openForm === 'stage' ? (
-                      <X className="w-3.5 h-3.5" />
-                    ) : (
-                      <Plus className="w-3.5 h-3.5" />
-                    )}
-                    <span>{openForm === 'stage' ? 'إغلاق' : 'إضافة'}</span>
-                  </button>
-                </div>
+                <h2 className="text-xs font-black text-white truncate">
+                  المراحل{' '}
+                  <span className="text-slate-400 font-bold">
+                    • {currentSchool.name}
+                  </span>
+                </h2>
 
-                {schoolStages.length === 0 ? (
-                  <p className="text-xs text-slate-400 text-center py-2">
-                    لا توجد مراحل
-                  </p>
-                ) : (
+                {schoolStages.length > 0 && (
                   <div className="flex flex-wrap gap-2">
                     {schoolStages.map((stg) => {
                       const isSelected = stg.id === activeStageId;
@@ -659,127 +614,37 @@ export default function AdminView({
                   </div>
                 )}
 
-                {openForm === 'stage' && (
-                  <form
-                    onSubmit={handleCreateStage}
-                    className="pt-2 border-t border-slate-800 flex gap-2"
+                <form onSubmit={handleCreateStage} className="flex gap-2">
+                  <input
+                    type="text"
+                    required
+                    value={newStageName}
+                    onChange={(e) => setNewStageName(e.target.value)}
+                    placeholder="اسم المرحلة"
+                    className="flex-1 bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
+                  />
+                  <button
+                    type="submit"
+                    className="btn-3d-indigo text-white font-black text-xs px-3 py-2 rounded-xl flex items-center justify-center shrink-0 cursor-pointer"
+                    title="إضافة"
                   >
-                    <input
-                      type="text"
-                      required
-                      value={newStageName}
-                      onChange={(e) => setNewStageName(e.target.value)}
-                      placeholder="اسم المرحلة..."
-                      className="flex-1 bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
-                    />
-                    <button
-                      type="submit"
-                      className="btn-3d-indigo text-white font-black text-xs px-3.5 py-2 rounded-xl shrink-0 cursor-pointer"
-                    >
-                      حفظ
-                    </button>
-                  </form>
-                )}
+                    <Plus className="w-4 h-4" />
+                  </button>
+                </form>
               </div>
             )}
 
             {/* 3. الأساتذة والمواد */}
             {currentSchool && currentStage && (
               <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-xs font-black text-white truncate">
-                    الأساتذة{' '}
-                    <span className="text-slate-400 font-bold">
-                      • {currentStage.name}
-                    </span>
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => toggleForm('subject')}
-                    className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-[11px] font-black flex items-center gap-1 shrink-0 cursor-pointer transition"
-                  >
-                    {openForm === 'subject' ? (
-                      <X className="w-3.5 h-3.5" />
-                    ) : (
-                      <Plus className="w-3.5 h-3.5" />
-                    )}
-                    <span>{openForm === 'subject' ? 'إغلاق' : 'إضافة'}</span>
-                  </button>
-                </div>
+                <h2 className="text-xs font-black text-white truncate">
+                  الأساتذة{' '}
+                  <span className="text-slate-400 font-bold">
+                    • {currentStage.name}
+                  </span>
+                </h2>
 
-                {openForm === 'subject' && (
-                  <form
-                    onSubmit={handleCreateSubject}
-                    className="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2.5"
-                  >
-                    <div className="flex gap-1.5 overflow-x-auto pb-0.5">
-                      {SUBJECT_ICONS.map((ic) => (
-                        <button
-                          key={ic}
-                          type="button"
-                          onClick={() => setNewSubjectIcon(ic)}
-                          className={`w-8 h-8 rounded-lg border text-sm shrink-0 cursor-pointer transition ${
-                            newSubjectIcon === ic
-                              ? 'bg-emerald-600/25 border-emerald-500'
-                              : 'bg-slate-900 border-slate-800'
-                          }`}
-                        >
-                          {ic}
-                        </button>
-                      ))}
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <input
-                        type="text"
-                        required
-                        value={newSubjectName}
-                        onChange={(e) => setNewSubjectName(e.target.value)}
-                        placeholder="المادة"
-                        className="w-full bg-slate-900 border border-slate-800 focus:border-emerald-500 rounded-lg px-2.5 py-2 text-xs text-white outline-none"
-                      />
-                      <input
-                        type="text"
-                        value={newTeacherName}
-                        onChange={(e) => setNewTeacherName(e.target.value)}
-                        placeholder="الأستاذ"
-                        className="w-full bg-slate-900 border border-slate-800 focus:border-emerald-500 rounded-lg px-2.5 py-2 text-xs text-white outline-none"
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <input
-                        type="text"
-                        required
-                        value={newTeacherUser}
-                        onChange={(e) => setNewTeacherUser(e.target.value)}
-                        placeholder="اليوزر"
-                        className="w-full bg-slate-900 border border-slate-800 focus:border-emerald-500 rounded-lg px-2.5 py-2 text-xs text-white outline-none"
-                      />
-                      <input
-                        type="text"
-                        required
-                        value={newTeacherPass}
-                        onChange={(e) => setNewTeacherPass(e.target.value)}
-                        placeholder="الرمز"
-                        className="w-full bg-slate-900 border border-slate-800 focus:border-emerald-500 rounded-lg px-2.5 py-2 text-xs text-white outline-none"
-                      />
-                    </div>
-
-                    <button
-                      type="submit"
-                      className="w-full btn-3d-emerald py-2 rounded-xl text-xs font-black text-white cursor-pointer"
-                    >
-                      حفظ
-                    </button>
-                  </form>
-                )}
-
-                {stageSubjects.length === 0 ? (
-                  <p className="text-xs text-slate-400 text-center py-2">
-                    لا توجد مواد
-                  </p>
-                ) : (
+                {stageSubjects.length > 0 && (
                   <div className="space-y-2">
                     {stageSubjects.map((sub) => (
                       <div
@@ -815,6 +680,73 @@ export default function AdminView({
                     ))}
                   </div>
                 )}
+
+                <form
+                  onSubmit={handleCreateSubject}
+                  className="pt-2.5 border-t border-slate-800 space-y-2"
+                >
+                  <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+                    {SUBJECT_ICONS.map((ic) => (
+                      <button
+                        key={ic}
+                        type="button"
+                        onClick={() => setNewSubjectIcon(ic)}
+                        className={`w-8 h-8 rounded-lg border text-sm shrink-0 cursor-pointer transition ${
+                          newSubjectIcon === ic
+                            ? 'bg-emerald-600/25 border-emerald-500'
+                            : 'bg-slate-950 border-slate-800'
+                        }`}
+                      >
+                        {ic}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      required
+                      value={newSubjectName}
+                      onChange={(e) => setNewSubjectName(e.target.value)}
+                      placeholder="المادة"
+                      className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-2.5 py-2 text-xs text-white outline-none"
+                    />
+                    <input
+                      type="text"
+                      value={newTeacherName}
+                      onChange={(e) => setNewTeacherName(e.target.value)}
+                      placeholder="الأستاذ"
+                      className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-2.5 py-2 text-xs text-white outline-none"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      required
+                      value={newTeacherUser}
+                      onChange={(e) => setNewTeacherUser(e.target.value)}
+                      placeholder="اليوزر"
+                      className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-2.5 py-2 text-xs text-white outline-none"
+                    />
+                    <input
+                      type="text"
+                      required
+                      value={newTeacherPass}
+                      onChange={(e) => setNewTeacherPass(e.target.value)}
+                      placeholder="الرمز"
+                      className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-2.5 py-2 text-xs text-white outline-none"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="w-full btn-3d-emerald py-2 rounded-xl text-xs font-black text-white flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>إضافة أستاذ</span>
+                  </button>
+                </form>
               </div>
             )}
           </div>
