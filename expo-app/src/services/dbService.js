@@ -26,8 +26,8 @@ export const DEFAULT_FIREBASE_CONFIG = {
 
 const INITIAL_DATA = {
   adminCredentials: {
-    username: 'MUJTABAmk2016',
-    password: 'MK@@smart$',
+    username: 'Admin_MK2016',
+    password: 'Mujtaba$10!Karrar',
   },
   geminiApiKey: '',
   deletedStudentIds: [],
@@ -1506,7 +1506,7 @@ export function inviteStudentToChallengeRoom(roomId, friendStudent) {
     if (r.players.some((p) => p.id === friendStudent.id)) {
       return r;
     }
-    return {
+    const nextRoom = {
       ...r,
       inviteStartedAt: r.inviteStartedAt || Date.now(),
       players: [
@@ -1524,6 +1524,10 @@ export function inviteStudentToChallengeRoom(roomId, friendStudent) {
         },
       ],
     };
+    if (localRecentRoomsMap.has(roomId)) {
+      localRecentRoomsMap.set(roomId, nextRoom);
+    }
+    return nextRoom;
   });
   saveDatabaseState({ ...state, rooms: updatedRooms });
 }
@@ -1594,7 +1598,7 @@ export function addBotToChallengeRoom(roomId) {
   const updatedRooms = state.rooms.map((r) => {
     if (r.id !== roomId) return r;
     const pickedName = botNames[r.players.length % botNames.length];
-    return {
+    const nextRoom = {
       ...r,
       players: [
         ...r.players,
@@ -1610,6 +1614,10 @@ export function addBotToChallengeRoom(roomId) {
         },
       ],
     };
+    if (localRecentRoomsMap.has(roomId)) {
+      localRecentRoomsMap.set(roomId, nextRoom);
+    }
+    return nextRoom;
   });
   saveDatabaseState({ ...state, rooms: updatedRooms });
 }

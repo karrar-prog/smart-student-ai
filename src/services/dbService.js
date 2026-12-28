@@ -18,8 +18,8 @@ const CHANNEL_NAME = 'smart_student_realtime_channel';
 
 const INITIAL_DATA = {
   adminCredentials: {
-    username: 'MUJTABAmk2016',
-    password: 'MK@@smart$',
+    username: 'Admin_MK2016',
+    password: 'Mujtaba$10!Karrar',
   },
   schools: [
     {
