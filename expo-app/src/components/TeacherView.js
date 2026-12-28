@@ -35,7 +35,6 @@ import {
   deleteLesson,
   updateLessonDetails,
   updateLessonQuestions,
-  updateTeacherProfile,
 } from '../services/dbService';
 import {
   analyzeLessonWithAI,
@@ -43,19 +42,6 @@ import {
   stopAllAudioAndSpeech,
   writeDataUrlToCacheFile,
 } from '../services/aiService';
-
-const TEACHER_AVATARS = [
-  '👨‍🏫',
-  '👩‍🏫',
-  '🔬',
-  '📐',
-  '🌍',
-  '📖',
-  '🕌',
-  '⚡',
-  '💻',
-  '🎓',
-];
 
 function getLessonImagesList(lesson) {
   if (!lesson) return [];
@@ -118,15 +104,6 @@ export default function TeacherView({
   const [editImages, setEditImages] = useState([]);
   const [editPdf, setEditPdf] = useState(null);
   const [editFileName, setEditFileName] = useState('');
-
-  // إعدادات الأستاذ
-  const [showProfileModal, setShowProfileModal] = useState(false);
-  const [profName, setProfName] = useState(teacherNameLive);
-  const [profPass, setProfPass] = useState(
-    currentSubject?.teacherPassword || '123'
-  );
-  const [profIcon, setProfIcon] = useState(teacherIconLive);
-  const [profColor, setProfColor] = useState(teacherColorKey);
 
   useEffect(() => {
     return () => {
@@ -442,20 +419,6 @@ export default function TeacherView({
     updateLessonQuestions(lesson.id, list);
   };
 
-  const handleSaveProfile = () => {
-    const res = updateTeacherProfile(teacherSession.subjectId, {
-      teacherName: profName,
-      teacherPassword: profPass,
-      icon: profIcon,
-      profileColor: profColor,
-    });
-    if (res?.error) {
-      Alert.alert('تنبيه', res.error);
-      return;
-    }
-    setShowProfileModal(false);
-  };
-
   const recSec = Math.floor((recorderState.durationMillis || 0) / 1000);
   const recFormatted = `${String(Math.floor(recSec / 60)).padStart(
     2,
@@ -464,24 +427,14 @@ export default function TeacherView({
 
   return (
     <View style={[styles.container, { backgroundColor: C.bg }]}>
-      {/* هيدر كلاسيكي مرتب */}
+      {/* هيدر كلاسيكي مرتب (عرض فقط بدون فتح إعدادات الأستاذ) */}
       <View
         style={[
           styles.header,
           { backgroundColor: C.headerBg, borderBottomColor: C.border },
         ]}
       >
-        <TouchableOpacity
-          onPress={() => {
-            setProfName(teacherNameLive);
-            setProfPass(currentSubject?.teacherPassword || '123');
-            setProfIcon(teacherIconLive);
-            setProfColor(teacherColorKey);
-            setShowProfileModal(true);
-          }}
-          style={styles.headerRight}
-          activeOpacity={0.8}
-        >
+        <View style={styles.headerRight}>
           <View
             style={[styles.teacherAvatar, { backgroundColor: teacherAccent }]}
           >
@@ -509,7 +462,7 @@ export default function TeacherView({
               {teacherNameLive} • {teacherSession.stageName}
             </Text>
           </View>
-        </TouchableOpacity>
+        </View>
 
         <View style={styles.headerActions}>
           <TouchableOpacity
@@ -1832,126 +1785,6 @@ export default function TeacherView({
             <TouchableOpacity
               onPress={handleSaveLessonEdits}
               style={[styles.primaryBtn, { backgroundColor: C.accentEmerald }]}
-            >
-              <Text
-                style={{
-                  color: '#FFFFFF',
-                  fontSize: sf(13.5, fontScale),
-                  fontWeight: '800',
-                }}
-              >
-                حفظ
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-
-      {/* نافذة إعدادات الأستاذ */}
-      <Modal
-        visible={showProfileModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowProfileModal(false)}
-      >
-        <View style={[styles.modalOverlay, { backgroundColor: C.bgOverlay }]}>
-          <View
-            style={[
-              styles.modalCard,
-              { backgroundColor: C.bgCard, borderColor: C.borderStrong },
-            ]}
-          >
-            <View style={styles.qHeaderRow}>
-              <TouchableOpacity onPress={() => setShowProfileModal(false)}>
-                <Ionicons name="close" size={21} color={C.textMuted} />
-              </TouchableOpacity>
-              <Text
-                style={{
-                  color: C.text,
-                  fontSize: sf(14.5, fontScale),
-                  fontWeight: '800',
-                }}
-              >
-                الإعدادات
-              </Text>
-            </View>
-
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ gap: 8 }}
-            >
-              {TEACHER_AVATARS.map((ic) => (
-                <TouchableOpacity
-                  key={ic}
-                  onPress={() => setProfIcon(ic)}
-                  style={[
-                    styles.emojiPickBtn,
-                    {
-                      backgroundColor:
-                        profIcon === ic ? teacherAccent : C.bgCardAlt,
-                      borderColor: profIcon === ic ? teacherAccent : C.border,
-                    },
-                  ]}
-                >
-                  <Text style={{ fontSize: 19 }}>{ic}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-
-            <View style={styles.colorRow}>
-              {Object.entries(COLOR_THEMES).map(([key, val]) => (
-                <TouchableOpacity
-                  key={key}
-                  onPress={() => setProfColor(key)}
-                  style={[
-                    styles.colorSwatch,
-                    {
-                      backgroundColor: val.swatch,
-                      borderWidth: profColor === key ? 3 : 0,
-                      borderColor: '#FFFFFF',
-                    },
-                  ]}
-                />
-              ))}
-            </View>
-
-            <TextInput
-              value={profName}
-              onChangeText={setProfName}
-              placeholder="الاسم"
-              placeholderTextColor={C.textMuted}
-              textAlign="right"
-              style={[
-                styles.inputBox,
-                {
-                  backgroundColor: C.bgInput,
-                  borderColor: C.borderStrong,
-                  color: C.text,
-                  fontSize: sf(13.5, fontScale),
-                },
-              ]}
-            />
-            <TextInput
-              value={profPass}
-              onChangeText={setProfPass}
-              placeholder="الرمز"
-              placeholderTextColor={C.textMuted}
-              textAlign="right"
-              style={[
-                styles.inputBox,
-                {
-                  backgroundColor: C.bgInput,
-                  borderColor: C.borderStrong,
-                  color: C.text,
-                  fontSize: sf(13.5, fontScale),
-                },
-              ]}
-            />
-
-            <TouchableOpacity
-              onPress={handleSaveProfile}
-              style={[styles.primaryBtn, { backgroundColor: teacherAccent }]}
             >
               <Text
                 style={{

@@ -2052,61 +2052,6 @@ export default function StudentView({
                     <span>صوت معلمة</span>
                   </button>
                 </div>
-
-                {/* مستويان للمحاكي الصوتي: فائق Pro (الأعلى) وسريع Flash */}
-                <div className="pt-2 border-t border-slate-800/70 space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-slate-300">
-                      مستوى المحاكي الصوتي:
-                    </span>
-                    <span className="text-[10px] font-bold text-indigo-400">
-                      {editVoiceQuality === 'flash'
-                        ? 'سريع (Flash) ⚡'
-                        : 'فائق (Pro) ✨'}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        stopCurrentSpeech();
-                        setEditVoiceQuality('pro');
-                        updateStudentVoiceQuality(student.id, 'pro');
-                        setProfileMsg('تم تفعيل أعلى مستوى صوتي فائق (Pro) ✨🔊');
-                      }}
-                      className={`py-2 px-2.5 rounded-xl text-[11px] font-black border flex flex-col items-center justify-center cursor-pointer transition ${
-                        editVoiceQuality !== 'flash'
-                          ? 'bg-indigo-600 border-indigo-400 text-white shadow-md'
-                          : 'bg-slate-900 border-slate-800 text-slate-400 hover:bg-slate-800'
-                      }`}
-                    >
-                      <span>✨ فائق (Pro)</span>
-                      <span className="text-[9px] font-semibold opacity-80">
-                        أعلى نقاء استوديو
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        stopCurrentSpeech();
-                        setEditVoiceQuality('flash');
-                        updateStudentVoiceQuality(student.id, 'flash');
-                        setProfileMsg('تم اختيار المستوى الصوتي السريع (Flash) ⚡🔊');
-                      }}
-                      className={`py-2 px-2.5 rounded-xl text-[11px] font-black border flex flex-col items-center justify-center cursor-pointer transition ${
-                        editVoiceQuality === 'flash'
-                          ? 'bg-emerald-600 border-emerald-400 text-white shadow-md'
-                          : 'bg-slate-900 border-slate-800 text-slate-400 hover:bg-slate-800'
-                      }`}
-                    >
-                      <span>⚡ سريع (Flash)</span>
-                      <span className="text-[9px] font-semibold opacity-80">
-                        استجابة فورية
-                      </span>
-                    </button>
-                  </div>
-                </div>
               </div>
 
               {/* تغيير حجم الخط (المعاينة تتغير على الجملة فقط، ويتطبق على كل المشروع عند الضغط على حفظ التغييرات) */}

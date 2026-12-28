@@ -10,7 +10,6 @@ import {
   Loader2,
   Sun,
   Moon,
-  Camera,
   X,
   Mic,
   Square,
@@ -24,21 +23,7 @@ import {
   deleteLesson,
   updateLessonQuestions,
   updateLessonDetails,
-  updateTeacherProfile,
 } from '../services/dbService';
-
-const TEACHER_AVATARS = [
-  '👨‍🏫',
-  '👩‍🏫',
-  '🔬',
-  '📐',
-  '🌍',
-  '🕌',
-  '📖',
-  '🗺️',
-  '🎓',
-  '💡',
-];
 
 export default function TeacherView({
   session,
@@ -99,15 +84,6 @@ export default function TeacherView({
     }
   }, []);
 
-  // إعدادات الأستاذ
-  const [isTeacherModalOpen, setIsTeacherModalOpen] = useState(false);
-  const [editTeacherName, setEditTeacherName] = useState('');
-  const [editTeacherPassword, setEditTeacherPassword] = useState('');
-  const [editTeacherIcon, setEditTeacherIcon] = useState('👨‍🏫');
-  const [editTeacherColor, setEditTeacherColor] = useState('emerald');
-  const [teacherProfileMsg, setTeacherProfileMsg] = useState('');
-  const [teacherProfileError, setTeacherProfileError] = useState('');
-
   const colorThemes = {
     indigo: { bg: 'from-indigo-500 to-purple-600', swatch: 'bg-indigo-500' },
     emerald: { bg: 'from-emerald-500 to-teal-600', swatch: 'bg-emerald-500' },
@@ -141,46 +117,6 @@ export default function TeacherView({
         (l.title || '').toLowerCase().includes(lessonSearch.trim().toLowerCase())
       )
     : subjectLessons;
-
-  const openTeacherSettings = () => {
-    setEditTeacherName(activeTeacherName);
-    setEditTeacherPassword(currentSubject?.teacherPassword || '123');
-    setEditTeacherIcon(activeTeacherIcon);
-    setEditTeacherColor(activeTeacherColor);
-    setTeacherProfileMsg('');
-    setTeacherProfileError('');
-    setIsTeacherModalOpen(true);
-  };
-
-  const handleTeacherPhotoChange = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      if (typeof ev.target?.result === 'string') {
-        setEditTeacherIcon(ev.target.result);
-      }
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleSaveTeacherProfile = (e) => {
-    e.preventDefault();
-    setTeacherProfileMsg('');
-    setTeacherProfileError('');
-    const res = updateTeacherProfile(session.subjectId, {
-      teacherName: editTeacherName,
-      teacherPassword: editTeacherPassword,
-      icon: editTeacherIcon,
-      profileColor: editTeacherColor,
-    });
-    if (res.error) {
-      setTeacherProfileError(res.error);
-      return;
-    }
-    setTeacherProfileMsg('تم الحفظ ✓');
-    setTimeout(() => setIsTeacherModalOpen(false), 600);
-  };
 
   const compressImageDataUrl = (file) =>
     new Promise((resolve) => {
@@ -710,135 +646,9 @@ export default function TeacherView({
         </div>
       )}
 
-      {/* إعدادات المعلم */}
-      {isTeacherModalOpen && (
-        <div
-          onClick={() => setIsTeacherModalOpen(false)}
-          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="bg-slate-900 border border-slate-700 rounded-3xl max-w-sm w-full p-5 space-y-4 shadow-2xl"
-          >
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h2 className="text-sm font-black text-white">الإعدادات</h2>
-              <button
-                type="button"
-                onClick={() => setIsTeacherModalOpen(false)}
-                className="p-1.5 bg-slate-800 hover:bg-slate-700 rounded-xl text-slate-300 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {teacherProfileMsg && (
-              <p className="text-xs font-bold text-emerald-400 text-center">
-                {teacherProfileMsg}
-              </p>
-            )}
-            {teacherProfileError && (
-              <p className="text-xs font-bold text-rose-400 text-center">
-                {teacherProfileError}
-              </p>
-            )}
-
-            <form onSubmit={handleSaveTeacherProfile} className="space-y-3">
-              <div className="flex flex-col items-center gap-2">
-                <div
-                  className={`w-16 h-16 rounded-2xl bg-gradient-to-tr ${
-                    colorThemes[editTeacherColor]?.bg || colorThemes.emerald.bg
-                  } flex items-center justify-center text-2xl overflow-hidden shadow`}
-                >
-                  {editTeacherIcon?.startsWith('data:image') ? (
-                    <img
-                      src={editTeacherIcon}
-                      alt=""
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <span>{editTeacherIcon || '👨‍🏫'}</span>
-                  )}
-                </div>
-
-                <label className="bg-slate-800 hover:bg-slate-700 text-indigo-300 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition">
-                  <Camera className="w-3.5 h-3.5" />
-                  <span>صورة</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleTeacherPhotoChange}
-                    className="hidden"
-                  />
-                </label>
-
-                <div className="flex flex-wrap justify-center gap-1.5">
-                  {TEACHER_AVATARS.map((emo) => (
-                    <button
-                      type="button"
-                      key={emo}
-                      onClick={() => setEditTeacherIcon(emo)}
-                      className={`w-8 h-8 rounded-xl text-sm flex items-center justify-center cursor-pointer border transition ${
-                        editTeacherIcon === emo
-                          ? 'bg-indigo-600/25 border-indigo-400'
-                          : 'bg-slate-950 border-slate-800'
-                      }`}
-                    >
-                      {emo}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="flex items-center gap-2 pt-1">
-                  {Object.entries(colorThemes).map(([key, th]) => (
-                    <button
-                      type="button"
-                      key={key}
-                      onClick={() => setEditTeacherColor(key)}
-                      className={`w-6 h-6 rounded-full ${th.swatch} cursor-pointer transition ${
-                        editTeacherColor === key
-                          ? 'ring-2 ring-white scale-110'
-                          : 'opacity-70'
-                      }`}
-                    />
-                  ))}
-                </div>
-              </div>
-
-              <input
-                type="text"
-                value={editTeacherName}
-                onChange={(e) => setEditTeacherName(e.target.value)}
-                placeholder="الاسم"
-                className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
-              />
-
-              <input
-                type="text"
-                value={editTeacherPassword}
-                onChange={(e) => setEditTeacherPassword(e.target.value)}
-                placeholder="الرمز"
-                className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-xl px-3 py-2 text-xs text-white outline-none"
-              />
-
-              <button
-                type="submit"
-                className="w-full btn-3d-indigo py-2.5 rounded-xl text-xs font-black text-white cursor-pointer"
-              >
-                حفظ
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* هيدر كلاسيكي موحد */}
+      {/* هيدر كلاسيكي موحد (عرض فقط بدون فتح إعدادات الأستاذ) */}
       <div className="bg-slate-900 border-b border-slate-800 px-4 py-3 shrink-0 flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={openTeacherSettings}
-          className="flex items-center gap-2.5 text-right min-w-0 cursor-pointer"
-          title="الإعدادات"
-        >
+        <div className="flex items-center gap-2.5 text-right min-w-0">
           <div
             className={`w-9 h-9 rounded-xl bg-gradient-to-tr ${activeColorTheme.bg} text-white flex items-center justify-center text-lg overflow-hidden shrink-0 shadow-sm`}
           >
@@ -860,7 +670,7 @@ export default function TeacherView({
               {activeTeacherName} • {session.stageName}
             </p>
           </div>
-        </button>
+        </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
           {onToggleTheme && (

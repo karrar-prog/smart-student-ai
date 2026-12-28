@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   ScrollView,
   Modal,
-  Alert,
   StyleSheet,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -21,6 +20,7 @@ import {
   findRareAvatarMatch,
   isAvatarUnlocked,
 } from './RareAvatars';
+import { AppDialogCard } from './AppDialogModal';
 import {
   COLOR_THEMES,
   getThemePalette,
@@ -29,6 +29,7 @@ import {
   MAX_FONT_SCALE,
   sf,
   APPLE_CARD_SHADOW,
+  useTabletLayout,
 } from '../theme';
 import {
   purchaseRareAvatar,
@@ -47,6 +48,7 @@ export default function StudentSettingsModal({
   onDeleteAccount,
 }) {
   const C = getThemePalette(theme);
+  const { isTablet } = useTabletLayout();
 
   const [editName, setEditName] = useState(student?.name || '');
   const [editCode, setEditCode] = useState(student?.code || '');
@@ -62,6 +64,8 @@ export default function StudentSettingsModal({
   const [statusMessage, setStatusMessage] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [pendingPurchase, setPendingPurchase] = useState(null);
+  const [deleteStep, setDeleteStep] = useState(0); // 0 = مغلق، 1 = التأكيد الأول، 2 = التأكيد النهائي
+  const [innerDialog, setInnerDialog] = useState(null);
 
   useEffect(() => {
     if (visible && student) {
@@ -75,6 +79,8 @@ export default function StudentSettingsModal({
       setStatusMessage('');
       setErrorMsg('');
       setPendingPurchase(null);
+      setDeleteStep(0);
+      setInnerDialog(null);
     }
   }, [visible, student?.id, currentFontScale]);
 
@@ -87,7 +93,13 @@ export default function StudentSettingsModal({
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert('صلاحية الصور', 'يرجى السماح بالوصول لمعرض الصور.');
+        setInnerDialog({
+          title: 'صلاحية الصور',
+          subtitle: 'يرجى السماح بالوصول لمعرض الصور.',
+          icon: 'images-outline',
+          iconColor: C.accentAmber,
+          iconBg: C.badgeAmberBg,
+        });
         return;
       }
       const res = await ImagePicker.launchImageLibraryAsync({
@@ -104,7 +116,13 @@ export default function StudentSettingsModal({
         : asset.uri;
       setEditAvatar(uri);
     } catch {
-      Alert.alert('خطأ', 'تعذر اختيار الصورة.');
+      setInnerDialog({
+        title: 'تعذر اختيار الصورة',
+        subtitle: 'حدث خطأ أثناء فتح معرض الصور، يرجى المحاولة مجدداً.',
+        icon: 'alert-circle-outline',
+        iconColor: C.accentRose,
+        iconBg: C.badgeRoseBg,
+      });
     }
   };
 
@@ -190,6 +208,7 @@ export default function StudentSettingsModal({
         <View
           style={[
             styles.sheet,
+            isTablet && styles.sheetTablet,
             { backgroundColor: C.bgCard, borderColor: C.border },
             APPLE_CARD_SHADOW,
           ]}
@@ -217,16 +236,59 @@ export default function StudentSettingsModal({
             contentContainerStyle={styles.scrollBody}
             keyboardShouldPersistTaps="handled"
           >
-            {/* الصورة الشخصية + اختيار من المعرض */}
-            <View style={styles.avatarPreviewRow}>
+            {/* الصورة الشخصية في المنتصف وأسفلها الألوان مباشرة */}
+            <View style={styles.avatarHeroSection}>
+              <AvatarBadge
+                avatar={editAvatar}
+                size={isTablet ? 82 : 72}
+                bgColor={COLOR_THEMES[editColor]?.primary || C.accentIndigo}
+                borderRadius={isTablet ? 25 : 22}
+              />
+
+              <View
+                style={[styles.colorsWrap, { opacity: isRareSelected ? 0.4 : 1 }]}
+              >
+                <View style={styles.colorRow}>
+                  {Object.entries(COLOR_THEMES).map(([key, val]) => (
+                    <TouchableOpacity
+                      key={key}
+                      disabled={isRareSelected}
+                      onPress={() => setEditColor(key)}
+                      style={[
+                        styles.colorSwatch,
+                        {
+                          backgroundColor: val.swatch,
+                          borderWidth: editColor === key ? 3 : 0,
+                          borderColor: C.isLight ? '#1D1D1F' : '#FFFFFF',
+                        },
+                      ]}
+                    />
+                  ))}
+                </View>
+                {isRareSelected && (
+                  <Text
+                    style={{
+                      color: C.textMuted,
+                      fontSize: 10.5,
+                      fontWeight: '700',
+                      textAlign: 'center',
+                    }}
+                  >
+                    تغيير اللون معطّل مع الشخصيات النادرة
+                  </Text>
+                )}
+              </View>
+
               <TouchableOpacity
                 onPress={handlePickPhoto}
-                style={[
-                  styles.photoBtn,
-                  { backgroundColor: C.badgeSkyBg },
-                ]}
+                style={[styles.photoBtn, { backgroundColor: C.badgeSkyBg }]}
+                activeOpacity={0.82}
               >
-                <Ionicons name="image-outline" size={16} color={C.badgeSkyText} />
+                <Ionicons
+                  name="image-outline"
+                  size={15}
+                  color={C.badgeSkyText}
+                />
                 <Text
                   style={{
                     color: C.badgeSkyText,
@@ -237,12 +299,6 @@ export default function StudentSettingsModal({
                   صورة من الجهاز
                 </Text>
               </TouchableOpacity>
-              <AvatarBadge
-                avatar={editAvatar}
-                size={60}
-                bgColor={COLOR_THEMES[editColor]?.primary || C.accentIndigo}
-                borderRadius={20}
-              />
             </View>
 
             {!!errorMsg && (
@@ -340,94 +396,6 @@ export default function StudentSettingsModal({
                     }}
                   >
                     صوت معلم
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              {/* مستويان للمحاكي الصوتي: فائق Pro (الأعلى جودة) وسريع Flash */}
-              <Text
-                style={[
-                  styles.subLabel,
-                  { color: C.textSecondary, marginTop: 4 },
-                ]}
-              >
-                مستوى المحاكي الصوتي
-              </Text>
-              <View style={styles.voiceRow}>
-                <TouchableOpacity
-                  onPress={() => handleSelectVoiceQuality('flash')}
-                  style={[
-                    styles.qualityBtn,
-                    {
-                      backgroundColor:
-                        editVoiceQuality === 'flash'
-                          ? C.accentEmerald
-                          : C.bgCard,
-                      borderColor:
-                        editVoiceQuality === 'flash'
-                          ? C.accentEmerald
-                          : C.border,
-                    },
-                  ]}
-                  activeOpacity={0.85}
-                >
-                  <Text
-                    style={{
-                      color:
-                        editVoiceQuality === 'flash' ? '#FFFFFF' : C.text,
-                      fontSize: 12.5,
-                      fontWeight: '800',
-                    }}
-                  >
-                    ⚡ سريع (Flash)
-                  </Text>
-                  <Text
-                    style={{
-                      color:
-                        editVoiceQuality === 'flash'
-                          ? 'rgba(255,255,255,0.88)'
-                          : C.textMuted,
-                      fontSize: 10,
-                      fontWeight: '600',
-                    }}
-                  >
-                    استجابة فورية
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={() => handleSelectVoiceQuality('pro')}
-                  style={[
-                    styles.qualityBtn,
-                    {
-                      backgroundColor:
-                        editVoiceQuality === 'pro' ? C.accentIndigo : C.bgCard,
-                      borderColor:
-                        editVoiceQuality === 'pro' ? C.accentIndigo : C.border,
-                    },
-                  ]}
-                  activeOpacity={0.85}
-                >
-                  <Text
-                    style={{
-                      color: editVoiceQuality === 'pro' ? '#FFFFFF' : C.text,
-                      fontSize: 12.5,
-                      fontWeight: '800',
-                    }}
-                  >
-                    ✨ فائق (Pro)
-                  </Text>
-                  <Text
-                    style={{
-                      color:
-                        editVoiceQuality === 'pro'
-                          ? 'rgba(255,255,255,0.88)'
-                          : C.textMuted,
-                      fontSize: 10,
-                      fontWeight: '600',
-                    }}
-                  >
-                    أعلى نقاء استوديو
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -647,32 +615,7 @@ export default function StudentSettingsModal({
               })}
             </View>
 
-            {/* 4. لون الملف الشخصي */}
-            <View style={{ opacity: isRareSelected ? 0.4 : 1 }}>
-              <Text style={[styles.sectionLabel, { color: C.textSecondary }]}>
-                لون الملف الشخصي{' '}
-                {isRareSelected ? '(معطل مع الشخصيات النادرة)' : ''}
-              </Text>
-              <View style={styles.colorRow}>
-                {Object.entries(COLOR_THEMES).map(([key, val]) => (
-                  <TouchableOpacity
-                    key={key}
-                    disabled={isRareSelected}
-                    onPress={() => setEditColor(key)}
-                    style={[
-                      styles.colorSwatch,
-                      {
-                        backgroundColor: val.swatch,
-                        borderWidth: editColor === key ? 3 : 0,
-                        borderColor: C.isLight ? '#1D1D1F' : '#FFFFFF',
-                      },
-                    ]}
-                  />
-                ))}
-              </View>
-            </View>
-
-            {/* 5. الاسم وكلمة السر */}
+            {/* 4. الاسم وكلمة السر */}
             <View style={{ gap: 6 }}>
               <Text style={[styles.sectionLabel, { color: C.textSecondary }]}>
                 اسم الطالب
@@ -709,30 +652,15 @@ export default function StudentSettingsModal({
               />
             </View>
 
-            {/* حذف الحساب نهائياً (متطلب متجر Apple 5.1.1(v) و Google Play) */}
+            {/* حذف الحساب نهائياً (بتأكيد على خطوتين وبنفس تصميم التطبيق) */}
             {onDeleteAccount && (
               <TouchableOpacity
-                onPress={() => {
-                  Alert.alert(
-                    'حذف الحساب نهائياً',
-                    'هل أنت متأكد من حذف حسابك وجميع نقاطك وبياناتك نهائياً؟ لا يمكن التراجع عن هذا الإجراء.',
-                    [
-                      { text: 'إلغاء', style: 'cancel' },
-                      {
-                        text: 'نعم، حذف نهائي',
-                        style: 'destructive',
-                        onPress: () => {
-                          onClose?.();
-                          onDeleteAccount();
-                        },
-                      },
-                    ]
-                  );
-                }}
+                onPress={() => setDeleteStep(1)}
                 style={[
                   styles.deleteAccountBtn,
                   { backgroundColor: C.badgeRoseBg },
                 ]}
+                activeOpacity={0.84}
               >
                 <Ionicons name="trash-outline" size={16} color={C.accentRose} />
                 <Text
@@ -759,6 +687,91 @@ export default function StudentSettingsModal({
             </TouchableOpacity>
           </View>
         </View>
+
+        {deleteStep === 1 && (
+          <View style={styles.purchaseOverlay}>
+            <View style={{ width: '100%', maxWidth: 336 }}>
+              <AppDialogCard
+                title="هل تريد حقاً حذف حسابك نهائياً؟"
+                subtitle="لا يمكنك استرداد حسابك مرة أخرى"
+                subtitleThin
+                icon="trash-outline"
+                iconColor={C.accentRose}
+                iconBg={C.badgeRoseBg}
+                theme={theme}
+                fontScale={currentFontScale}
+                buttons={[
+                  {
+                    text: 'إلغاء',
+                    variant: 'secondary',
+                    onPress: () => setDeleteStep(0),
+                  },
+                  {
+                    text: 'حذف',
+                    variant: 'danger',
+                    onPress: () => setDeleteStep(2),
+                  },
+                ]}
+              />
+            </View>
+          </View>
+        )}
+
+        {deleteStep === 2 && (
+          <View style={styles.purchaseOverlay}>
+            <View style={{ width: '100%', maxWidth: 336 }}>
+              <AppDialogCard
+                title="هل تريد حقاً حذف حسابك؟"
+                subtitle="لا يمكنك استرداد حسابك مرة أخرى"
+                subtitleThin
+                icon="warning-outline"
+                iconColor={C.accentRose}
+                iconBg={C.badgeRoseBg}
+                theme={theme}
+                fontScale={currentFontScale}
+                buttons={[
+                  {
+                    text: 'إلغاء',
+                    variant: 'secondary',
+                    onPress: () => setDeleteStep(0),
+                  },
+                  {
+                    text: 'حذف',
+                    variant: 'danger',
+                    onPress: () => {
+                      setDeleteStep(0);
+                      onClose?.();
+                      onDeleteAccount?.();
+                    },
+                  },
+                ]}
+              />
+            </View>
+          </View>
+        )}
+
+        {!!innerDialog && (
+          <View style={styles.purchaseOverlay}>
+            <View style={{ width: '100%', maxWidth: 336 }}>
+              <AppDialogCard
+                title={innerDialog.title}
+                subtitle={innerDialog.subtitle}
+                icon={innerDialog.icon}
+                iconColor={innerDialog.iconColor}
+                iconBg={innerDialog.iconBg}
+                theme={theme}
+                fontScale={currentFontScale}
+                buttons={[
+                  {
+                    text: 'حسناً',
+                    variant: 'primary',
+                    onPress: () => setInnerDialog(null),
+                  },
+                ]}
+              />
+            </View>
+          </View>
+        )}
 
         {!!pendingPurchase && (
           <View style={styles.purchaseOverlay}>
@@ -846,6 +859,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     overflow: 'hidden',
   },
+  sheetTablet: {
+    maxWidth: 500,
+    maxHeight: '78%',
+    borderRadius: 30,
+  },
   handleWrap: {
     alignItems: 'center',
     paddingTop: 9,
@@ -878,18 +896,23 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 12,
   },
-  avatarPreviewRow: {
-    flexDirection: 'row',
+  avatarHeroSection: {
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
+    gap: 10,
+    paddingVertical: 4,
+  },
+  colorsWrap: {
+    alignItems: 'center',
+    gap: 4,
   },
   photoBtn: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 13,
-    paddingVertical: 9,
-    borderRadius: 13,
+    paddingVertical: 7,
+    borderRadius: 12,
   },
   noticeBox: {
     borderRadius: 13,
@@ -942,8 +965,8 @@ const styles = StyleSheet.create({
   colorRow: {
     flexDirection: 'row-reverse',
     justifyContent: 'center',
+    flexWrap: 'wrap',
     gap: 10,
-    marginTop: 6,
   },
   colorSwatch: {
     width: 28,
