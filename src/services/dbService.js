@@ -1343,7 +1343,7 @@ export function requestStudentJoinSchoolStage(studentId, schoolId, stageId) {
 
 export function updateStudentProfile(
   studentId,
-  { name, code, avatar, profileColor, voiceGender, fontScale }
+  { name, code, avatar, profileColor, voiceGender, voiceQuality, fontScale }
 ) {
   const state = getDatabaseState();
   const cleanName = name ? name.trim() : '';
@@ -1369,6 +1369,12 @@ export function updateStudentProfile(
           avatar: avatar || s.avatar || '👨‍🎓',
           profileColor: profileColor || s.profileColor || 'indigo',
           voiceGender: voiceGender || s.voiceGender || 'male',
+          voiceQuality:
+            voiceQuality === 'flash'
+              ? 'flash'
+              : voiceQuality === 'pro'
+              ? 'pro'
+              : s.voiceQuality || 'pro',
           fontScale:
             typeof fontScale === 'number'
               ? fontScale
@@ -1388,6 +1394,18 @@ export function updateStudentVoiceGender(studentId, voiceGender) {
   const cleanGender = voiceGender === 'female' ? 'female' : 'male';
   const updated = (state.students || []).map((s) =>
     s.id === studentId ? { ...s, voiceGender: cleanGender } : s
+  );
+  saveDatabaseState({
+    ...state,
+    students: updated,
+  });
+}
+
+export function updateStudentVoiceQuality(studentId, voiceQuality) {
+  const state = getDatabaseState();
+  const cleanQuality = voiceQuality === 'flash' ? 'flash' : 'pro';
+  const updated = (state.students || []).map((s) =>
+    s.id === studentId ? { ...s, voiceQuality: cleanQuality } : s
   );
   saveDatabaseState({
     ...state,

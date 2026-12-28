@@ -28,18 +28,20 @@ import {
   MIN_FONT_SCALE,
   MAX_FONT_SCALE,
   sf,
+  APPLE_CARD_SHADOW,
 } from '../theme';
 import {
   purchaseRareAvatar,
   updateStudentProfile,
   updateStudentVoiceGender,
+  updateStudentVoiceQuality,
 } from '../services/dbService';
 
 export default function StudentSettingsModal({
   visible,
   onClose,
   student,
-  theme = 'dark',
+  theme = 'light',
   currentFontScale = DEFAULT_FONT_SCALE,
   onApplyFontScale,
 }) {
@@ -51,6 +53,9 @@ export default function StudentSettingsModal({
   const [editColor, setEditColor] = useState(student?.profileColor || 'indigo');
   const [editVoiceGender, setEditVoiceGender] = useState(
     student?.voiceGender === 'female' ? 'female' : 'male'
+  );
+  const [editVoiceQuality, setEditVoiceQuality] = useState(
+    student?.voiceQuality === 'flash' ? 'flash' : 'pro'
   );
   const [draftFontScale, setDraftFontScale] = useState(currentFontScale);
   const [statusMessage, setStatusMessage] = useState('');
@@ -64,6 +69,7 @@ export default function StudentSettingsModal({
       setEditAvatar(student.avatar || '👨‍🎓');
       setEditColor(student.profileColor || 'indigo');
       setEditVoiceGender(student.voiceGender === 'female' ? 'female' : 'male');
+      setEditVoiceQuality(student.voiceQuality === 'flash' ? 'flash' : 'pro');
       setDraftFontScale(currentFontScale);
       setStatusMessage('');
       setErrorMsg('');
@@ -106,13 +112,13 @@ export default function StudentSettingsModal({
     setStatusMessage('');
     if (isAvatarUnlocked(unlockedAvatars, item)) {
       setEditAvatar(item.avatar);
-      setStatusMessage(`✨ تم اختيار شخصية (${item.name})`);
+      setStatusMessage(`تم اختيار شخصية (${item.name})`);
       return;
     }
     const pts = Number(student?.points) || 0;
     if (pts < item.cost) {
       setErrorMsg(
-        `🔒 شخصية (${item.name}) مقفولة! تحتاج إلى ${item.cost} نقطة لفتحها (رصيدك الحالي: ${pts} نقطة).`
+        `شخصية (${item.name}) مقفولة — تحتاج إلى ${item.cost} نقطة لفتحها (رصيدك: ${pts}).`
       );
       return;
     }
@@ -132,9 +138,7 @@ export default function StudentSettingsModal({
       return;
     }
     setEditAvatar(pendingPurchase.avatar);
-    setStatusMessage(
-      `🎉 مبروك! تم شراء وفتح شخصية (${pendingPurchase.name}) بنجاح!`
-    );
+    setStatusMessage(`مبروك! تم فتح شخصية (${pendingPurchase.name}) بنجاح!`);
     setPendingPurchase(null);
   };
 
@@ -142,6 +146,13 @@ export default function StudentSettingsModal({
     setEditVoiceGender(gender);
     if (student?.id) {
       updateStudentVoiceGender(student.id, gender);
+    }
+  };
+
+  const handleSelectVoiceQuality = (quality) => {
+    setEditVoiceQuality(quality);
+    if (student?.id) {
+      updateStudentVoiceQuality(student.id, quality);
     }
   };
 
@@ -154,6 +165,7 @@ export default function StudentSettingsModal({
       avatar: editAvatar,
       profileColor: editColor,
       voiceGender: editVoiceGender,
+      voiceQuality: editVoiceQuality,
       fontScale: draftFontScale,
     });
     if (res?.error) {
@@ -164,7 +176,7 @@ export default function StudentSettingsModal({
     onClose?.();
   };
 
-  // ملاحظة مهمة بطلب المستخدم: جميع كلمات الإعدادات تبقى ثابتة الحجم، وفقط عبارة "هكذا سوف تظهر الكلمة" يتغير حجمها مع الشريط قبل الحفظ!
+  // جميع كلمات الإعدادات ثابتة الحجم؛ فقط عبارة "هكذا سوف تظهر الكلمة" تتغير فورياً مع الشريط قبل الحفظ
   return (
     <Modal
       visible={visible}
@@ -173,22 +185,29 @@ export default function StudentSettingsModal({
       onRequestClose={onClose}
     >
       <View style={[styles.overlay, { backgroundColor: C.bgOverlay }]}>
-        {/* مستطيل قصير قابل للتمرير للأعلى (بطلب المستخدم) */}
+        {/* مستطيل قصير قابل للتمرير للأعلى بتصميم Apple Sheet النظيف */}
         <View
           style={[
             styles.sheet,
-            { backgroundColor: C.bgCard, borderColor: C.borderStrong },
+            { backgroundColor: C.bgCard, borderColor: C.border },
+            APPLE_CARD_SHADOW,
           ]}
         >
-          {/* رأس نافذة الإعدادات */}
-          <View
-            style={[styles.header, { borderBottomColor: C.border }]}
-          >
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <Ionicons name="close" size={20} color={C.textMuted} />
+          <View style={styles.handleWrap}>
+            <View
+              style={[styles.handleBar, { backgroundColor: C.borderStrong }]}
+            />
+          </View>
+
+          <View style={[styles.header, { borderBottomColor: C.border }]}>
+            <TouchableOpacity
+              onPress={onClose}
+              style={[styles.closeBtn, { backgroundColor: C.bgCardAlt }]}
+            >
+              <Ionicons name="close" size={18} color={C.textSecondary} />
             </TouchableOpacity>
             <Text style={[styles.headerTitle, { color: C.text }]}>
-              ⚙️ الإعدادات والملف الشخصي
+              الإعدادات
             </Text>
           </View>
 
@@ -197,19 +216,19 @@ export default function StudentSettingsModal({
             contentContainerStyle={styles.scrollBody}
             keyboardShouldPersistTaps="handled"
           >
-            {/* المعاينة الحالية + زر اختيار صورة */}
+            {/* الصورة الشخصية + اختيار من المعرض */}
             <View style={styles.avatarPreviewRow}>
               <TouchableOpacity
                 onPress={handlePickPhoto}
                 style={[
                   styles.photoBtn,
-                  { backgroundColor: C.badgeIndigoBg, borderColor: C.accentIndigo },
+                  { backgroundColor: C.badgeSkyBg },
                 ]}
               >
-                <Ionicons name="image-outline" size={16} color={C.badgeIndigoText} />
+                <Ionicons name="image-outline" size={16} color={C.badgeSkyText} />
                 <Text
                   style={{
-                    color: C.badgeIndigoText,
+                    color: C.badgeSkyText,
                     fontSize: 12,
                     fontWeight: '800',
                   }}
@@ -225,13 +244,9 @@ export default function StudentSettingsModal({
               />
             </View>
 
-            {/* تنبيهات الشراء أو الأخطاء */}
             {!!errorMsg && (
               <View
-                style={[
-                  styles.noticeBox,
-                  { backgroundColor: C.badgeRoseBg, borderColor: C.accentRose },
-                ]}
+                style={[styles.noticeBox, { backgroundColor: C.badgeRoseBg }]}
               >
                 <Text
                   style={{
@@ -249,10 +264,7 @@ export default function StudentSettingsModal({
               <View
                 style={[
                   styles.noticeBox,
-                  {
-                    backgroundColor: C.badgeEmeraldBg,
-                    borderColor: C.accentEmerald,
-                  },
+                  { backgroundColor: C.badgeEmeraldBg },
                 ]}
               >
                 <Text
@@ -268,7 +280,234 @@ export default function StudentSettingsModal({
               </View>
             )}
 
-            {/* 1. اختيار الإيموجي العادي */}
+            {/* 1. تغيير الصوت: صوت معلم (أزرق) / صوت معلمة (وردي) مع الإيموجي داخل المربع */}
+            <View
+              style={[
+                styles.boxSection,
+                { backgroundColor: C.bgCardAlt },
+              ]}
+            >
+              <Text style={[styles.sectionLabel, { color: C.text }]}>
+                تغيير الصوت
+              </Text>
+              <View style={styles.voiceRow}>
+                <TouchableOpacity
+                  onPress={() => handleSelectVoice('female')}
+                  style={[
+                    styles.voiceBtn,
+                    {
+                      backgroundColor:
+                        editVoiceGender === 'female' ? '#EC4899' : C.bgCard,
+                      borderColor:
+                        editVoiceGender === 'female' ? '#EC4899' : C.border,
+                    },
+                  ]}
+                  activeOpacity={0.85}
+                >
+                  <Text style={{ fontSize: 20 }}>👩‍🏫</Text>
+                  <Text
+                    style={{
+                      color:
+                        editVoiceGender === 'female' ? '#FFFFFF' : C.text,
+                      fontSize: 13,
+                      fontWeight: '800',
+                    }}
+                  >
+                    صوت معلمة
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={() => handleSelectVoice('male')}
+                  style={[
+                    styles.voiceBtn,
+                    {
+                      backgroundColor:
+                        editVoiceGender === 'male' ? '#007AFF' : C.bgCard,
+                      borderColor:
+                        editVoiceGender === 'male' ? '#007AFF' : C.border,
+                    },
+                  ]}
+                  activeOpacity={0.85}
+                >
+                  <Text style={{ fontSize: 20 }}>👨‍🏫</Text>
+                  <Text
+                    style={{
+                      color: editVoiceGender === 'male' ? '#FFFFFF' : C.text,
+                      fontSize: 13,
+                      fontWeight: '800',
+                    }}
+                  >
+                    صوت معلم
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* مستويان للمحاكي الصوتي: فائق Pro (الأعلى جودة) وسريع Flash */}
+              <Text
+                style={[
+                  styles.subLabel,
+                  { color: C.textSecondary, marginTop: 4 },
+                ]}
+              >
+                مستوى المحاكي الصوتي
+              </Text>
+              <View style={styles.voiceRow}>
+                <TouchableOpacity
+                  onPress={() => handleSelectVoiceQuality('flash')}
+                  style={[
+                    styles.qualityBtn,
+                    {
+                      backgroundColor:
+                        editVoiceQuality === 'flash'
+                          ? C.accentEmerald
+                          : C.bgCard,
+                      borderColor:
+                        editVoiceQuality === 'flash'
+                          ? C.accentEmerald
+                          : C.border,
+                    },
+                  ]}
+                  activeOpacity={0.85}
+                >
+                  <Text
+                    style={{
+                      color:
+                        editVoiceQuality === 'flash' ? '#FFFFFF' : C.text,
+                      fontSize: 12.5,
+                      fontWeight: '800',
+                    }}
+                  >
+                    ⚡ سريع (Flash)
+                  </Text>
+                  <Text
+                    style={{
+                      color:
+                        editVoiceQuality === 'flash'
+                          ? 'rgba(255,255,255,0.88)'
+                          : C.textMuted,
+                      fontSize: 10,
+                      fontWeight: '600',
+                    }}
+                  >
+                    استجابة فورية
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={() => handleSelectVoiceQuality('pro')}
+                  style={[
+                    styles.qualityBtn,
+                    {
+                      backgroundColor:
+                        editVoiceQuality === 'pro' ? C.accentIndigo : C.bgCard,
+                      borderColor:
+                        editVoiceQuality === 'pro' ? C.accentIndigo : C.border,
+                    },
+                  ]}
+                  activeOpacity={0.85}
+                >
+                  <Text
+                    style={{
+                      color: editVoiceQuality === 'pro' ? '#FFFFFF' : C.text,
+                      fontSize: 12.5,
+                      fontWeight: '800',
+                    }}
+                  >
+                    ✨ فائق (Pro)
+                  </Text>
+                  <Text
+                    style={{
+                      color:
+                        editVoiceQuality === 'pro'
+                          ? 'rgba(255,255,255,0.88)'
+                          : C.textMuted,
+                      fontSize: 10,
+                      fontWeight: '600',
+                    }}
+                  >
+                    أعلى نقاء استوديو
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* 2. تغيير حجم الخط + زر ارجاع + معاينة عبارة "هكذا سوف تظهر الكلمة" فقط */}
+            <View
+              style={[
+                styles.boxSection,
+                { backgroundColor: C.bgCardAlt },
+              ]}
+            >
+              <View style={styles.fontHeaderRow}>
+                <View
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
+                >
+                  <TouchableOpacity
+                    onPress={() => setDraftFontScale(DEFAULT_FONT_SCALE)}
+                    style={[
+                      styles.resetFontBtn,
+                      { backgroundColor: C.badgeSkyBg },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        color: C.badgeSkyText,
+                        fontSize: 11.5,
+                        fontWeight: '800',
+                      }}
+                    >
+                      ارجاع
+                    </Text>
+                  </TouchableOpacity>
+                  <Text
+                    style={{
+                      color: C.accentSky,
+                      fontSize: 12.5,
+                      fontWeight: '800',
+                    }}
+                  >
+                    {draftFontScale}%
+                  </Text>
+                </View>
+
+                <Text style={[styles.sectionLabel, { color: C.text }]}>
+                  تغيير حجم الخط
+                </Text>
+              </View>
+
+              <Slider
+                minimumValue={MIN_FONT_SCALE}
+                maximumValue={MAX_FONT_SCALE}
+                step={1}
+                value={draftFontScale}
+                onValueChange={(v) => setDraftFontScale(Math.round(v))}
+                minimumTrackTintColor={C.accentSky}
+                maximumTrackTintColor={C.borderStrong}
+                thumbTintColor={C.accentSky}
+                style={{ width: '100%', height: 34 }}
+              />
+
+              <View
+                style={[
+                  styles.fontPreviewBox,
+                  { backgroundColor: C.bgCard, borderColor: C.border },
+                ]}
+              >
+                <Text
+                  style={{
+                    color: C.text,
+                    fontSize: sf(15, draftFontScale),
+                    fontWeight: '700',
+                    textAlign: 'center',
+                  }}
+                >
+                  هكذا سوف تظهر الكلمة
+                </Text>
+              </View>
+            </View>
+
+            {/* 3. الإيموجي والشخصيات النادرة */}
             <Text style={[styles.sectionLabel, { color: C.textSecondary }]}>
               اختر صورتك الرمزية
             </Text>
@@ -282,8 +521,8 @@ export default function StudentSettingsModal({
                     style={[
                       styles.emojiBtn,
                       {
-                        backgroundColor: selected ? C.accentIndigo : C.bgCardAlt,
-                        borderColor: selected ? C.accentIndigo : C.border,
+                        backgroundColor: selected ? C.accentSky : C.bgCardAlt,
+                        borderColor: selected ? C.accentSky : C.border,
                       },
                     ]}
                   >
@@ -293,9 +532,8 @@ export default function StudentSettingsModal({
               })}
             </View>
 
-            {/* 2. الشخصيات النادرة (1000 نقطة) */}
             <Text style={[styles.sectionLabel, { color: C.accentAmber }]}>
-              ⭐ شخصيات الأنمي النادرة (1000 نقطة) — رصيدك: 💎 {student?.points || 0}
+              شخصيات الأبطال النادرة (1000 نقطة) • 💎 {student?.points || 0}
             </Text>
             <View style={styles.rareGrid}>
               {RARE_AVATARS_1000.map((item) => {
@@ -341,7 +579,7 @@ export default function StudentSettingsModal({
                       style={{
                         color: owned ? C.accentEmerald : C.accentAmber,
                         fontSize: 9.5,
-                        fontWeight: '900',
+                        fontWeight: '800',
                       }}
                     >
                       {owned ? 'مفتوح ✓' : '1000 💎'}
@@ -351,9 +589,8 @@ export default function StudentSettingsModal({
               })}
             </View>
 
-            {/* 3. الشخصيات الأسطورية (2000 نقطة) */}
             <Text style={[styles.sectionLabel, { color: C.accentPink }]}>
-              👑 الشخصيات الأسطورية (2000 نقطة)
+              الشخصيات الأسطورية (2000 نقطة)
             </Text>
             <View style={styles.rareGrid}>
               {RARE_AVATARS_2000.map((item) => {
@@ -399,7 +636,7 @@ export default function StudentSettingsModal({
                       style={{
                         color: owned ? C.accentEmerald : C.accentPink,
                         fontSize: 9.5,
-                        fontWeight: '900',
+                        fontWeight: '800',
                       }}
                     >
                       {owned ? 'مفتوح ✓' : '2000 💎'}
@@ -409,8 +646,8 @@ export default function StudentSettingsModal({
               })}
             </View>
 
-            {/* 4. لون الخلفية */}
-            <View style={{ opacity: isRareSelected ? 0.45 : 1 }}>
+            {/* 4. لون الملف الشخصي */}
+            <View style={{ opacity: isRareSelected ? 0.4 : 1 }}>
               <Text style={[styles.sectionLabel, { color: C.textSecondary }]}>
                 لون الملف الشخصي{' '}
                 {isRareSelected ? '(معطل مع الشخصيات النادرة)' : ''}
@@ -426,7 +663,7 @@ export default function StudentSettingsModal({
                       {
                         backgroundColor: val.swatch,
                         borderWidth: editColor === key ? 3 : 0,
-                        borderColor: C.isLight ? '#0f172a' : '#ffffff',
+                        borderColor: C.isLight ? '#1D1D1F' : '#FFFFFF',
                       },
                     ]}
                   />
@@ -434,148 +671,7 @@ export default function StudentSettingsModal({
               </View>
             </View>
 
-            {/* 5. تغيير الصوت: صوت معلم (أزرق) / صوت معلمة (وردي) مع الإيموجي داخل المربع */}
-            <View
-              style={[
-                styles.boxSection,
-                { backgroundColor: C.bgCardAlt, borderColor: C.border },
-              ]}
-            >
-              <Text style={[styles.sectionLabel, { color: C.text }]}>
-                🔊 تغيير الصوت
-              </Text>
-              <View style={styles.voiceRow}>
-                <TouchableOpacity
-                  onPress={() => handleSelectVoice('female')}
-                  style={[
-                    styles.voiceBtn,
-                    {
-                      backgroundColor:
-                        editVoiceGender === 'female' ? '#ec4899' : C.bgCard,
-                      borderColor:
-                        editVoiceGender === 'female' ? '#f472b6' : C.borderStrong,
-                    },
-                  ]}
-                  activeOpacity={0.85}
-                >
-                  <Text style={{ fontSize: 20 }}>👩‍🏫</Text>
-                  <Text
-                    style={{
-                      color:
-                        editVoiceGender === 'female' ? '#ffffff' : C.text,
-                      fontSize: 13,
-                      fontWeight: '900',
-                    }}
-                  >
-                    صوت معلمة
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={() => handleSelectVoice('male')}
-                  style={[
-                    styles.voiceBtn,
-                    {
-                      backgroundColor:
-                        editVoiceGender === 'male' ? '#2563eb' : C.bgCard,
-                      borderColor:
-                        editVoiceGender === 'male' ? '#60a5fa' : C.borderStrong,
-                    },
-                  ]}
-                  activeOpacity={0.85}
-                >
-                  <Text style={{ fontSize: 20 }}>👨‍🏫</Text>
-                  <Text
-                    style={{
-                      color:
-                        editVoiceGender === 'male' ? '#ffffff' : C.text,
-                      fontSize: 13,
-                      fontWeight: '900',
-                    }}
-                  >
-                    صوت معلم
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {/* 6. تغيير حجم الخط + زر ارجاع + معاينة عبارة "هكذا سوف تظهر الكلمة" فقط */}
-            <View
-              style={[
-                styles.boxSection,
-                { backgroundColor: C.bgCardAlt, borderColor: C.border },
-              ]}
-            >
-              <View style={styles.fontHeaderRow}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <TouchableOpacity
-                    onPress={() => setDraftFontScale(DEFAULT_FONT_SCALE)}
-                    style={[
-                      styles.resetFontBtn,
-                      {
-                        backgroundColor: C.badgeIndigoBg,
-                        borderColor: C.accentIndigo,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        color: C.badgeIndigoText,
-                        fontSize: 11.5,
-                        fontWeight: '900',
-                      }}
-                    >
-                      ارجاع
-                    </Text>
-                  </TouchableOpacity>
-                  <Text
-                    style={{
-                      color: C.accentIndigo,
-                      fontSize: 12.5,
-                      fontWeight: '900',
-                    }}
-                  >
-                    {draftFontScale}%
-                  </Text>
-                </View>
-
-                <Text style={[styles.sectionLabel, { color: C.text }]}>
-                  🔠 تغيير حجم الخط
-                </Text>
-              </View>
-
-              <Slider
-                minimumValue={MIN_FONT_SCALE}
-                maximumValue={MAX_FONT_SCALE}
-                step={1}
-                value={draftFontScale}
-                onValueChange={(v) => setDraftFontScale(Math.round(v))}
-                minimumTrackTintColor={C.accentIndigo}
-                maximumTrackTintColor={C.borderStrong}
-                thumbTintColor={C.accentIndigo}
-                style={{ width: '100%', height: 36 }}
-              />
-
-              <View
-                style={[
-                  styles.fontPreviewBox,
-                  { backgroundColor: C.bgCard, borderColor: C.border },
-                ]}
-              >
-                <Text
-                  style={{
-                    color: C.text,
-                    fontSize: sf(15, draftFontScale),
-                    fontWeight: '800',
-                    textAlign: 'center',
-                  }}
-                >
-                  هكذا سوف تظهر الكلمة
-                </Text>
-              </View>
-            </View>
-
-            {/* 7. الاسم وكلمة السر */}
+            {/* 5. الاسم وكلمة السر */}
             <View style={{ gap: 6 }}>
               <Text style={[styles.sectionLabel, { color: C.textSecondary }]}>
                 اسم الطالب
@@ -588,7 +684,7 @@ export default function StudentSettingsModal({
                   styles.input,
                   {
                     backgroundColor: C.bgInput,
-                    borderColor: C.borderStrong,
+                    borderColor: C.border,
                     color: C.text,
                   },
                 ]}
@@ -605,7 +701,7 @@ export default function StudentSettingsModal({
                   styles.input,
                   {
                     backgroundColor: C.bgInput,
-                    borderColor: C.borderStrong,
+                    borderColor: C.border,
                     color: C.text,
                   },
                 ]}
@@ -613,26 +709,25 @@ export default function StudentSettingsModal({
             </View>
           </ScrollView>
 
-          {/* زر الحفظ الثابت بالأسفل */}
           <View style={[styles.footerBar, { borderTopColor: C.border }]}>
             <TouchableOpacity
               onPress={handleSave}
-              style={[styles.saveBtn, { backgroundColor: C.accentIndigo }]}
-              activeOpacity={0.85}
+              style={[styles.saveBtn, { backgroundColor: C.accentSky }]}
+              activeOpacity={0.86}
             >
-              <Ionicons name="checkmark-circle" size={18} color="#ffffff" />
+              <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" />
               <Text style={styles.saveBtnText}>حفظ التغييرات</Text>
             </TouchableOpacity>
           </View>
         </View>
 
-        {/* نافذة تأكيد شراء شخصية نادرة */}
         {!!pendingPurchase && (
           <View style={styles.purchaseOverlay}>
             <View
               style={[
                 styles.purchaseCard,
-                { backgroundColor: C.bgCard, borderColor: C.accentAmber },
+                { backgroundColor: C.bgCard, borderColor: C.border },
+                APPLE_CARD_SHADOW,
               ]}
             >
               <RareAvatarSvg cfg={pendingPurchase.cfg} size={74} />
@@ -640,7 +735,7 @@ export default function StudentSettingsModal({
                 style={{
                   color: C.text,
                   fontSize: 15,
-                  fontWeight: '900',
+                  fontWeight: '800',
                   textAlign: 'center',
                 }}
               >
@@ -659,10 +754,7 @@ export default function StudentSettingsModal({
               <View style={styles.voiceRow}>
                 <TouchableOpacity
                   onPress={() => setPendingPurchase(null)}
-                  style={[
-                    styles.purchaseBtn,
-                    { backgroundColor: C.bgCardAlt },
-                  ]}
+                  style={[styles.purchaseBtn, { backgroundColor: C.bgCardAlt }]}
                 >
                   <Text
                     style={{
@@ -683,9 +775,9 @@ export default function StudentSettingsModal({
                 >
                   <Text
                     style={{
-                      color: '#ffffff',
+                      color: '#FFFFFF',
                       fontSize: 13,
-                      fontWeight: '900',
+                      fontWeight: '800',
                     }}
                   >
                     نعم، شراء
@@ -711,28 +803,37 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 400,
     maxHeight: '64%',
-    borderRadius: 24,
+    borderRadius: 28,
     borderWidth: 1,
     overflow: 'hidden',
+  },
+  handleWrap: {
+    alignItems: 'center',
+    paddingTop: 9,
+  },
+  handleBar: {
+    width: 38,
+    height: 4,
+    borderRadius: 99,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingVertical: 10,
     borderBottomWidth: 1,
   },
   closeBtn: {
     width: 30,
     height: 30,
-    borderRadius: 10,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
-    fontSize: 15,
-    fontWeight: '900',
+    fontSize: 15.5,
+    fontWeight: '800',
   },
   scrollBody: {
     padding: 14,
@@ -747,19 +848,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row-reverse',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 12,
+    paddingHorizontal: 13,
     paddingVertical: 9,
-    borderRadius: 12,
-    borderWidth: 1,
+    borderRadius: 13,
   },
   noticeBox: {
-    borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: 13,
     padding: 10,
   },
   sectionLabel: {
     fontSize: 12.5,
-    fontWeight: '900',
+    fontWeight: '800',
+    textAlign: 'right',
+  },
+  subLabel: {
+    fontSize: 11.5,
+    fontWeight: '700',
     textAlign: 'right',
   },
   emojiGrid: {
@@ -770,7 +874,7 @@ const styles = StyleSheet.create({
   emojiBtn: {
     width: 40,
     height: 40,
-    borderRadius: 12,
+    borderRadius: 13,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -783,7 +887,7 @@ const styles = StyleSheet.create({
   rareItem: {
     width: '31%',
     borderWidth: 1.5,
-    borderRadius: 14,
+    borderRadius: 16,
     paddingVertical: 8,
     paddingHorizontal: 4,
     alignItems: 'center',
@@ -791,7 +895,7 @@ const styles = StyleSheet.create({
   },
   lockOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(2, 6, 23, 0.56)',
+    backgroundColor: 'rgba(15, 23, 42, 0.52)',
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
@@ -808,8 +912,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
   },
   boxSection: {
-    borderWidth: 1,
-    borderRadius: 16,
+    borderRadius: 18,
     padding: 12,
     gap: 8,
   },
@@ -825,8 +928,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     paddingVertical: 11,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  qualityBtn: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 9,
+    paddingHorizontal: 6,
     borderRadius: 13,
-    borderWidth: 1.5,
+    borderWidth: 1,
+    gap: 2,
   },
   fontHeaderRow: {
     flexDirection: 'row',
@@ -834,20 +947,19 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   resetFontBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 9,
-    borderWidth: 1,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 10,
   },
   fontPreviewBox: {
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: 13,
     paddingVertical: 12,
     paddingHorizontal: 10,
   },
   input: {
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: 13,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 13.5,
@@ -862,17 +974,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 12,
-    borderRadius: 14,
+    paddingVertical: 13,
+    borderRadius: 15,
   },
   saveBtnText: {
-    color: '#ffffff',
+    color: '#FFFFFF',
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '800',
   },
   purchaseOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.65)',
+    backgroundColor: 'rgba(0,0,0,0.58)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
@@ -880,16 +992,16 @@ const styles = StyleSheet.create({
   purchaseCard: {
     width: '100%',
     maxWidth: 310,
-    borderRadius: 22,
-    borderWidth: 1.5,
+    borderRadius: 24,
+    borderWidth: 1,
     padding: 18,
     alignItems: 'center',
     gap: 10,
   },
   purchaseBtn: {
     flex: 1,
-    paddingVertical: 10,
-    borderRadius: 12,
+    paddingVertical: 11,
+    borderRadius: 13,
     alignItems: 'center',
   },
 });

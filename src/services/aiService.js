@@ -628,25 +628,39 @@ export function splitTextIntoSpeechSegments(rawText) {
 const ttsAudioCache = new Map();
 const ttsInFlightMap = new Map();
 
-export function getCachedGeminiSpeechPayload(rawText, voiceGender = 'male') {
-  const cleanText = cleanTextForArabicSpeech(rawText);
-  if (!cleanText) return null;
-  const genderKey = voiceGender === 'female' ? 'female' : 'male';
-  return ttsAudioCache.get(`${genderKey}::${cleanText}`) || null;
-}
-
-export function getCachedGeminiSpeechUrl(rawText, voiceGender = 'male') {
-  return getCachedGeminiSpeechPayload(rawText, voiceGender)?.audioUrl || null;
-}
-
-export async function generateGeminiArabicSpeechPayload(
+export function getCachedGeminiSpeechPayload(
   rawText,
-  voiceGender = 'male'
+  voiceGender = 'male',
+  voiceQuality = 'pro'
 ) {
   const cleanText = cleanTextForArabicSpeech(rawText);
   if (!cleanText) return null;
   const genderKey = voiceGender === 'female' ? 'female' : 'male';
-  const cacheKey = `${genderKey}::${cleanText}`;
+  const qualityKey = voiceQuality === 'flash' ? 'flash' : 'pro';
+  return ttsAudioCache.get(`${qualityKey}::${genderKey}::${cleanText}`) || null;
+}
+
+export function getCachedGeminiSpeechUrl(
+  rawText,
+  voiceGender = 'male',
+  voiceQuality = 'pro'
+) {
+  return (
+    getCachedGeminiSpeechPayload(rawText, voiceGender, voiceQuality)
+      ?.audioUrl || null
+  );
+}
+
+export async function generateGeminiArabicSpeechPayload(
+  rawText,
+  voiceGender = 'male',
+  voiceQuality = 'pro'
+) {
+  const cleanText = cleanTextForArabicSpeech(rawText);
+  if (!cleanText) return null;
+  const genderKey = voiceGender === 'female' ? 'female' : 'male';
+  const qualityKey = voiceQuality === 'flash' ? 'flash' : 'pro';
+  const cacheKey = `${qualityKey}::${genderKey}::${cleanText}`;
 
   if (ttsAudioCache.has(cacheKey)) {
     return ttsAudioCache.get(cacheKey);
@@ -659,13 +673,30 @@ export async function generateGeminiArabicSpeechPayload(
   if (!apiKey) return null;
 
   const geminiVoiceName = genderKey === 'female' ? 'Aoede' : 'Orus';
+  const teacherRoleTitle =
+    genderKey === 'female'
+      ? 'معلمة عربية محبوبة بصوت استوديو نقي ودافئ ومشجع للأطفال'
+      : 'معلم عربي محبوب بصوت استوديو نقي ودافئ ومشجع للأطفال';
+
+  const ttsModels =
+    qualityKey === 'flash'
+      ? [
+          'gemini-2.5-flash-preview-tts',
+          'gemini-3.1-flash-tts-preview',
+          'gemini-2.5-pro-preview-tts',
+        ]
+      : [
+          'gemini-2.5-pro-preview-tts',
+          'gemini-3.1-flash-tts-preview',
+          'gemini-2.5-flash-preview-tts',
+        ];
+
+  const narrationInstruction =
+    qualityKey === 'pro'
+      ? `أنت ${teacherRoleTitle}. اقرأ النص التعليمي التالي بأعلى جودة إذاعية واستوديو باللغة العربية الفصحى السليمة والنقية تماماً، بنبرة تعليمية حنونة وواضحة ومخارج حروف متقنة وتنغيم طبيعي مريح ومشوق للطلاب، وخالٍ تماماً من اللهجة المصرية أو أي لهجة عامية:\n${cleanText}`
+      : `اقرأ النص التعليمي التالي باللغة العربية الفصحى السليمة والواضحة بنبرة معلم لطيف خالية تماماً من العامية:\n${cleanText}`;
 
   const taskPromise = (async () => {
-    const ttsModels = [
-      'gemini-2.5-flash-preview-tts',
-      'gemini-3.1-flash-tts-preview',
-      'gemini-2.5-pro-preview-tts',
-    ];
     for (let attempt = 0; attempt < 2; attempt++) {
       for (const model of ttsModels) {
         try {
@@ -679,7 +710,7 @@ export async function generateGeminiArabicSpeechPayload(
                   {
                     parts: [
                       {
-                        text: `اقرأ النص التعليمي التالي باللغة العربية الفصحى الإذاعية السليمة والواضحة تماماً، وبنطق فصيح خالٍ تماماً من اللهجة المصرية أو أي لهجة عامية:\n${cleanText}`,
+                        text: narrationInstruction,
                       },
                     ],
                   },
@@ -755,21 +786,31 @@ export async function generateGeminiArabicSpeechPayload(
 
 export async function generateGeminiArabicSpeechUrl(
   rawText,
-  voiceGender = 'male'
+  voiceGender = 'male',
+  voiceQuality = 'pro'
 ) {
-  const res = await generateGeminiArabicSpeechPayload(rawText, voiceGender);
+  const res = await generateGeminiArabicSpeechPayload(
+    rawText,
+    voiceGender,
+    voiceQuality
+  );
   return res?.audioUrl || null;
 }
 
 export async function prefetchGeminiSpeechSegments(
   rawText,
-  voiceGender = 'male'
+  voiceGender = 'male',
+  voiceQuality = 'pro'
 ) {
   const segments = splitTextIntoSpeechSegments(rawText);
   if (segments.length === 0) return;
   // تجهيز المقطع الأول فوراً ليعمل زر استماع بأقصى سرعة، ثم المقطع الثاني بعده
-  await generateGeminiArabicSpeechPayload(segments[0], voiceGender);
+  await generateGeminiArabicSpeechPayload(segments[0], voiceGender, voiceQuality);
   if (segments.length > 1) {
-    generateGeminiArabicSpeechPayload(segments[1], voiceGender).catch(() => {});
+    generateGeminiArabicSpeechPayload(
+      segments[1],
+      voiceGender,
+      voiceQuality
+    ).catch(() => {});
   }
 }

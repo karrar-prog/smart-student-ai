@@ -11,7 +11,14 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AvatarBadge } from './RareAvatars';
-import { COLOR_THEMES, getThemePalette, sf, DEFAULT_FONT_SCALE } from '../theme';
+import {
+  COLOR_THEMES,
+  getThemePalette,
+  sf,
+  DEFAULT_FONT_SCALE,
+  APPLE_CARD_SHADOW,
+  APPLE_SOFT_SHADOW,
+} from '../theme';
 import {
   addSchool,
   deleteSchool,
@@ -1363,9 +1370,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   iconBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
+    width: 35,
+    height: 35,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1385,7 +1392,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
   },
   badgeRed: {
-    backgroundColor: '#ef4444',
+    backgroundColor: '#FF375F',
     minWidth: 19,
     height: 19,
     borderRadius: 10,
@@ -1395,15 +1402,16 @@ const styles = StyleSheet.create({
   },
   badgeRedText: { color: '#fff', fontSize: 11, fontWeight: '900' },
   scrollContent: {
-    padding: 14,
+    padding: 16,
     paddingBottom: 30,
   },
   sectionGap: { gap: 14 },
   card: {
-    borderRadius: 20,
+    borderRadius: 24,
     borderWidth: 1,
-    padding: 14,
-    gap: 10,
+    padding: 16,
+    gap: 11,
+    ...APPLE_CARD_SHADOW,
   },
   sectionTitle: {
     fontWeight: '900',

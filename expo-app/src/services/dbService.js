@@ -282,6 +282,7 @@ const INITIAL_DATA = {
       profileColor: 'indigo',
       unlockedAvatars: [],
       voiceGender: 'male',
+      voiceQuality: 'pro',
       fontScale: DEFAULT_FONT_SCALE,
       schoolId: 'sch_1',
       stageId: 'stg_1',
@@ -320,6 +321,7 @@ const INITIAL_DATA = {
       profileColor: 'sky',
       unlockedAvatars: [],
       voiceGender: 'male',
+      voiceQuality: 'pro',
       fontScale: DEFAULT_FONT_SCALE,
       schoolId: 'sch_1',
       stageId: 'stg_1',
@@ -339,6 +341,7 @@ const INITIAL_DATA = {
       profileColor: 'amber',
       unlockedAvatars: [],
       voiceGender: 'male',
+      voiceQuality: 'pro',
       fontScale: DEFAULT_FONT_SCALE,
       schoolId: 'sch_1',
       stageId: 'stg_1',
@@ -413,6 +416,7 @@ function hydrateState(raw) {
         profileColor: s.profileColor || initStd?.profileColor || 'indigo',
         unlockedAvatars: Array.isArray(s.unlockedAvatars) ? s.unlockedAvatars : [],
         voiceGender: s.voiceGender === 'female' ? 'female' : 'male',
+        voiceQuality: s.voiceQuality === 'flash' ? 'flash' : 'pro',
         fontScale:
           typeof s.fontScale === 'number' && s.fontScale !== 100
             ? clampFontScale(s.fontScale)
@@ -1026,7 +1030,7 @@ export function requestStudentJoinSchoolStage(studentId, schoolId, stageId) {
 
 export function updateStudentProfile(
   studentId,
-  { name, code, avatar, profileColor, voiceGender, fontScale }
+  { name, code, avatar, profileColor, voiceGender, voiceQuality, fontScale }
 ) {
   const state = getDatabaseState();
   const cleanName = name ? name.trim() : '';
@@ -1054,6 +1058,12 @@ export function updateStudentProfile(
           avatar: avatar || s.avatar || '👨‍🎓',
           profileColor: profileColor || s.profileColor || 'indigo',
           voiceGender: voiceGender || s.voiceGender || 'male',
+          voiceQuality:
+            voiceQuality === 'flash'
+              ? 'flash'
+              : voiceQuality === 'pro'
+              ? 'pro'
+              : s.voiceQuality || 'pro',
           fontScale:
             typeof fontScale === 'number'
               ? clampFontScale(fontScale)
@@ -1073,6 +1083,18 @@ export function updateStudentVoiceGender(studentId, voiceGender) {
   const cleanGender = voiceGender === 'female' ? 'female' : 'male';
   const updated = (state.students || []).map((s) =>
     s.id === studentId ? { ...s, voiceGender: cleanGender } : s
+  );
+  saveDatabaseState({
+    ...state,
+    students: updated,
+  });
+}
+
+export function updateStudentVoiceQuality(studentId, voiceQuality) {
+  const state = getDatabaseState();
+  const cleanQuality = voiceQuality === 'flash' ? 'flash' : 'pro';
+  const updated = (state.students || []).map((s) =>
+    s.id === studentId ? { ...s, voiceQuality: cleanQuality } : s
   );
   saveDatabaseState({
     ...state,
@@ -1795,9 +1817,10 @@ export async function saveAuthCreds(creds) {
 export async function loadThemePreference() {
   try {
     const val = await AsyncStorage.getItem(STORAGE_THEME_KEY);
-    return val === 'light' ? 'light' : 'dark';
+    // الافتراضي الصباحي المشرق بتصميم Apple Minimalism المبهج للأطفال إذا لم يختر المستخدم الليلي
+    return val === 'dark' ? 'dark' : 'light';
   } catch {
-    return 'dark';
+    return 'light';
   }
 }
 

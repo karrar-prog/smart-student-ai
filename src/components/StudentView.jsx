@@ -40,6 +40,7 @@ import {
   updateStudentJoinStatus,
   updateStudentProfile,
   updateStudentVoiceGender,
+  updateStudentVoiceQuality,
   purchaseRareAvatar,
   addPointsToStudent,
   createChallengeRoom,
@@ -111,6 +112,9 @@ export default function StudentView({
   const [editProfileColor, setEditProfileColor] = useState('indigo');
   const [editVoiceGender, setEditVoiceGender] = useState(
     () => student?.voiceGender || 'male'
+  );
+  const [editVoiceQuality, setEditVoiceQuality] = useState(
+    () => (student?.voiceQuality === 'flash' ? 'flash' : 'pro')
   );
   const [editFontScale, setEditFontScale] = useState(() => {
     const saved = Number(
@@ -577,6 +581,7 @@ export default function StudentView({
     setEditAvatar(student.avatar || '👨‍🎓');
     setEditProfileColor(student.profileColor || 'indigo');
     setEditVoiceGender(student.voiceGender === 'female' ? 'female' : 'male');
+    setEditVoiceQuality(student.voiceQuality === 'flash' ? 'flash' : 'pro');
     const currentScale = Number(
       localStorage.getItem('smart_student_font_scale_v2') ||
         (student.fontScale && student.fontScale !== 100
@@ -682,6 +687,7 @@ export default function StudentView({
       avatar: editAvatar,
       profileColor: editProfileColor,
       voiceGender: editVoiceGender,
+      voiceQuality: editVoiceQuality,
       fontScale: cleanScale,
     });
     if (res.error) {
@@ -1326,6 +1332,10 @@ export default function StudentView({
     (isProfileModalOpen ? editVoiceGender : student?.voiceGender) === 'female'
       ? 'female'
       : 'male';
+  const activeVoiceQuality =
+    (isProfileModalOpen ? editVoiceQuality : student?.voiceQuality) === 'flash'
+      ? 'flash'
+      : 'pro';
 
   const sendMessageToGemini = async (textToSend) => {
     const cleanQ = (textToSend || '').trim();
@@ -1344,7 +1354,11 @@ export default function StudentView({
       });
       setTutorChat((prev) => [...prev, { sender: 'ai', text: answer }]);
       // تجهيز المقطع الأول من الصوت الجميل بالخلفية فوراً ليعمل زر استماع بأقصى سرعة
-      prefetchGeminiSpeechSegments(answer, activeVoiceGender).catch(() => {});
+      prefetchGeminiSpeechSegments(
+        answer,
+        activeVoiceGender,
+        activeVoiceQuality
+      ).catch(() => {});
     } finally {
       setIsAskingTutor(false);
     }
@@ -1355,11 +1369,13 @@ export default function StudentView({
       .reverse()
       .find((m) => m.sender === 'ai');
     if (lastAiMsg?.text) {
-      prefetchGeminiSpeechSegments(lastAiMsg.text, activeVoiceGender).catch(
-        () => {}
-      );
+      prefetchGeminiSpeechSegments(
+        lastAiMsg.text,
+        activeVoiceGender,
+        activeVoiceQuality
+      ).catch(() => {});
     }
-  }, [activeVoiceGender]);
+  }, [activeVoiceGender, activeVoiceQuality]);
 
   const handleAskTutor = (e) => {
     e.preventDefault();
@@ -1531,13 +1547,15 @@ export default function StudentView({
         if (idx + 1 < segments.length) {
           generateGeminiArabicSpeechPayload(
             segments[idx + 1],
-            voiceGender
+            voiceGender,
+            activeVoiceQuality
           ).catch(() => {});
         }
 
         const payload = await generateGeminiArabicSpeechPayload(
           segments[idx],
-          voiceGender
+          voiceGender,
+          activeVoiceQuality
         );
 
         if (mySessionId !== speechSessionIdRef.current) return;
@@ -2039,6 +2057,61 @@ export default function StudentView({
                     <span>صوت معلمة</span>
                   </button>
                 </div>
+
+                {/* مستويان للمحاكي الصوتي: فائق Pro (الأعلى) وسريع Flash */}
+                <div className="pt-2 border-t border-slate-800/70 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-slate-300">
+                      مستوى المحاكي الصوتي:
+                    </span>
+                    <span className="text-[10px] font-bold text-indigo-400">
+                      {editVoiceQuality === 'flash'
+                        ? 'سريع (Flash) ⚡'
+                        : 'فائق (Pro) ✨'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        stopCurrentSpeech();
+                        setEditVoiceQuality('pro');
+                        updateStudentVoiceQuality(student.id, 'pro');
+                        setProfileMsg('تم تفعيل أعلى مستوى صوتي فائق (Pro) ✨🔊');
+                      }}
+                      className={`py-2 px-2.5 rounded-xl text-[11px] font-black border flex flex-col items-center justify-center cursor-pointer transition ${
+                        editVoiceQuality !== 'flash'
+                          ? 'bg-indigo-600 border-indigo-400 text-white shadow-md'
+                          : 'bg-slate-900 border-slate-800 text-slate-400 hover:bg-slate-800'
+                      }`}
+                    >
+                      <span>✨ فائق (Pro)</span>
+                      <span className="text-[9px] font-semibold opacity-80">
+                        أعلى نقاء استوديو
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        stopCurrentSpeech();
+                        setEditVoiceQuality('flash');
+                        updateStudentVoiceQuality(student.id, 'flash');
+                        setProfileMsg('تم اختيار المستوى الصوتي السريع (Flash) ⚡🔊');
+                      }}
+                      className={`py-2 px-2.5 rounded-xl text-[11px] font-black border flex flex-col items-center justify-center cursor-pointer transition ${
+                        editVoiceQuality === 'flash'
+                          ? 'bg-emerald-600 border-emerald-400 text-white shadow-md'
+                          : 'bg-slate-900 border-slate-800 text-slate-400 hover:bg-slate-800'
+                      }`}
+                    >
+                      <span>⚡ سريع (Flash)</span>
+                      <span className="text-[9px] font-semibold opacity-80">
+                        استجابة فورية
+                      </span>
+                    </button>
+                  </div>
+                </div>
               </div>
 
               {/* تغيير حجم الخط (المعاينة تتغير على الجملة فقط، ويتطبق على كل المشروع عند الضغط على حفظ التغييرات) */}
@@ -2061,6 +2134,7 @@ export default function StudentView({
                           avatar: editAvatar || student.avatar,
                           profileColor: editProfileColor || student.profileColor,
                           voiceGender: editVoiceGender || student.voiceGender,
+                          voiceQuality: editVoiceQuality || student.voiceQuality || 'pro',
                           fontScale: 110,
                         });
                         try {

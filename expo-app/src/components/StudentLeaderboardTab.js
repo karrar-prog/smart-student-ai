@@ -15,12 +15,19 @@ import Svg, {
   Circle,
 } from 'react-native-svg';
 import { AvatarBadge } from './RareAvatars';
-import { COLOR_THEMES, getThemePalette, sf, DEFAULT_FONT_SCALE } from '../theme';
+import {
+  COLOR_THEMES,
+  getThemePalette,
+  sf,
+  DEFAULT_FONT_SCALE,
+  APPLE_CARD_SHADOW,
+  APPLE_SOFT_SHADOW,
+} from '../theme';
 
 export default function StudentLeaderboardTab({
   student,
   classmates = [],
-  theme = 'dark',
+  theme = 'light',
   fontScale = DEFAULT_FONT_SCALE,
 }) {
   const C = getThemePalette(theme);
@@ -45,23 +52,23 @@ export default function StudentLeaderboardTab({
 
   const statusBadge = isRising
     ? {
-        text: 'مستوى مثالي 🚀',
+        text: 'مستوى مثالي',
         color: C.accentEmerald,
-        stroke: '#10b981',
-        tip: '🌟 أداء رائع ومستمر! استمر بالمراجعة السريعة وتحدي الأصدقاء للحفاظ على الصدارة.',
+        stroke: '#28CD41',
+        tip: 'أداء رائع ومستمر! استمر بالمراجعة السريعة وتحدي الأصدقاء للحفاظ على الصدارة.',
       }
     : isLow
     ? {
         text: 'مستوى منخفض',
         color: C.accentRose,
-        stroke: '#f43f5e',
-        tip: '💪 لا تقلق من انخفاض المستوى! راجع ملخص الدرس الذكي وادخل التحدي القادم ليرتفع مؤشرك فوراً.',
+        stroke: '#FF375F',
+        tip: 'لا تقلق من انخفاض المستوى! راجع ملخص الدرس الذكي وادخل التحدي القادم ليرتفع مؤشرك فوراً.',
       }
     : {
-        text: 'مستوى متذبذب ⚡',
+        text: 'مستوى متذبذب',
         color: C.accentAmber,
-        stroke: '#f59e0b',
-        tip: '⚡ مستواك جيد ويتحسن! حلّ اختباراً سريعاً آخر لتقفز إلى المستوى المثالي.',
+        stroke: '#FF9500',
+        tip: 'مستواك جيد ويتحسن! حلّ اختباراً سريعاً آخر لتقفز إلى المستوى المثالي.',
       };
 
   const currentLevel =
@@ -83,12 +90,12 @@ export default function StudentLeaderboardTab({
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator={false}
     >
-      {/* بطاقة الطالب المحدد + المستوى */}
       {inspected && (
         <View
           style={[
             styles.card,
             { backgroundColor: C.bgCard, borderColor: C.border },
+            APPLE_CARD_SHADOW,
           ]}
         >
           <View style={styles.topProfileRow}>
@@ -97,7 +104,6 @@ export default function StudentLeaderboardTab({
                 styles.levelBadge,
                 {
                   backgroundColor: isLow ? C.badgeRoseBg : C.badgeSkyBg,
-                  borderColor: isLow ? C.accentRose : C.accentSky,
                 },
               ]}
             >
@@ -105,7 +111,7 @@ export default function StudentLeaderboardTab({
                 style={{
                   color: isLow ? C.badgeRoseText : C.badgeSkyText,
                   fontSize: sf(10.5, fontScale),
-                  fontWeight: '800',
+                  fontWeight: '700',
                 }}
               >
                 المستوى
@@ -113,7 +119,7 @@ export default function StudentLeaderboardTab({
               <Text
                 style={{
                   color: isLow ? C.badgeRoseText : C.badgeSkyText,
-                  fontSize: sf(18, fontScale),
+                  fontSize: sf(19, fontScale),
                   fontWeight: '900',
                 }}
               >
@@ -126,8 +132,8 @@ export default function StudentLeaderboardTab({
                 <Text
                   style={{
                     color: C.text,
-                    fontSize: sf(14.5, fontScale),
-                    fontWeight: '900',
+                    fontSize: sf(15, fontScale),
+                    fontWeight: '800',
                   }}
                   numberOfLines={1}
                 >
@@ -137,8 +143,8 @@ export default function StudentLeaderboardTab({
                 <Text
                   style={{
                     color: C.textMuted,
-                    fontSize: sf(11.5, fontScale),
-                    fontWeight: '700',
+                    fontSize: sf(12, fontScale),
+                    fontWeight: '600',
                     marginTop: 2,
                   }}
                 >
@@ -148,22 +154,24 @@ export default function StudentLeaderboardTab({
               </View>
               <AvatarBadge
                 avatar={inspected.avatar}
-                size={46}
+                size={48}
                 bgColor={
                   COLOR_THEMES[inspected.profileColor]?.primary ||
                   C.accentIndigo
                 }
+                borderRadius={16}
               />
             </View>
           </View>
         </View>
       )}
 
-      {/* مؤشر الأداء البياني (SVG Native Wave) */}
+      {/* بطاقة مؤشر الأداء بتصميم Apple Health Minimal */}
       <View
         style={[
           styles.card,
           { backgroundColor: C.bgCard, borderColor: C.border },
+          APPLE_CARD_SHADOW,
         ]}
       >
         <View style={styles.waveHeader}>
@@ -171,18 +179,24 @@ export default function StudentLeaderboardTab({
             style={{
               color: statusBadge.color,
               fontSize: sf(12.5, fontScale),
-              fontWeight: '900',
+              fontWeight: '800',
             }}
           >
             {statusBadge.text}
           </Text>
-          <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 5 }}>
+          <View
+            style={{
+              flexDirection: 'row-reverse',
+              alignItems: 'center',
+              gap: 5,
+            }}
+          >
             <Ionicons name="trending-up" size={16} color={C.accentSky} />
             <Text
               style={{
                 color: C.accentSky,
                 fontSize: sf(12.5, fontScale),
-                fontWeight: '900',
+                fontWeight: '800',
               }}
             >
               مؤشر الأداء
@@ -196,7 +210,7 @@ export default function StudentLeaderboardTab({
               <Stop
                 offset="0%"
                 stopColor={statusBadge.stroke}
-                stopOpacity="0.34"
+                stopOpacity="0.28"
               />
               <Stop
                 offset="100%"
@@ -217,10 +231,10 @@ export default function StudentLeaderboardTab({
             const steppedUp = i === 0 || history[i] >= history[i - 1];
             const isLast = i === waveX.length - 1;
             const dotColor = isLast
-              ? '#fbbf24'
+              ? '#FF9500'
               : steppedUp
-              ? '#10b981'
-              : '#f43f5e';
+              ? '#28CD41'
+              : '#FF375F';
             return (
               <Circle
                 key={i}
@@ -228,57 +242,49 @@ export default function StudentLeaderboardTab({
                 cy={waveHeights[i]}
                 r={isLast ? 5.5 : 4}
                 fill={dotColor}
-                stroke={C.isLight ? '#0f172a' : '#ffffff'}
-                strokeWidth={1.6}
+                stroke={C.isLight ? '#FFFFFF' : '#151722'}
+                strokeWidth={2}
               />
             );
           })}
         </Svg>
-      </View>
 
-      {/* رسالة تحفيزية */}
-      <View
-        style={[
-          styles.tipBox,
-          { backgroundColor: C.bgCard, borderColor: C.border },
-        ]}
-      >
         <Text
           style={{
             color: C.textSecondary,
             fontSize: sf(12.5, fontScale),
-            fontWeight: '700',
+            fontWeight: '600',
             textAlign: 'right',
             lineHeight: sf(20, fontScale),
+            marginTop: 2,
           }}
         >
           {statusBadge.tip}
         </Text>
       </View>
 
-      {/* قائمة ترتيب المتصدرين */}
       <View style={styles.boardHeader}>
         <Text
           style={{
             color: C.textMuted,
             fontSize: sf(11, fontScale),
-            fontWeight: '700',
+            fontWeight: '600',
           }}
         >
-          اضغط على أي طالب لعرض مؤشر مستواه
+          اضغط على أي طالب لعرض مؤشره
         </Text>
         <Text
           style={{
-            color: C.accentAmber,
-            fontSize: sf(14, fontScale),
-            fontWeight: '900',
+            color: C.text,
+            fontSize: sf(14.5, fontScale),
+            fontWeight: '800',
           }}
         >
           🏆 ترتيب المتصدرين
         </Text>
       </View>
 
-      <View style={{ gap: 8 }}>
+      <View style={{ gap: 9 }}>
         {sortedBoard.map((item, idx) => {
           const isMe = item.id === student?.id;
           const isSelected = item.id === inspected?.id;
@@ -292,30 +298,25 @@ export default function StudentLeaderboardTab({
               style={[
                 styles.rankRow,
                 {
-                  // لون رمادي فاتح داكن قليلاً (#dce3ec) في الوضع الصباحي كما طلب المستخدم
-                  backgroundColor: isMe
-                    ? C.highlightCardBg
-                    : C.bgCard,
+                  backgroundColor: isMe ? C.highlightCardBg : C.bgCard,
                   borderColor: isSelected
-                    ? C.accentIndigo
+                    ? C.accentSky
                     : isMe
                     ? C.highlightCardBorder
                     : C.border,
                   borderWidth: isSelected || isMe ? 1.5 : 1,
                 },
+                !isMe && APPLE_SOFT_SHADOW,
               ]}
             >
               <View
-                style={[
-                  styles.ptsPill,
-                  { backgroundColor: C.badgeAmberBg },
-                ]}
+                style={[styles.ptsPill, { backgroundColor: C.badgeAmberBg }]}
               >
                 <Text
                   style={{
                     color: C.badgeAmberText,
                     fontSize: sf(12, fontScale),
-                    fontWeight: '900',
+                    fontWeight: '800',
                   }}
                 >
                   💎 {item.points || 0}
@@ -328,7 +329,7 @@ export default function StudentLeaderboardTab({
                     style={{
                       color: C.text,
                       fontSize: sf(13.5, fontScale),
-                      fontWeight: '900',
+                      fontWeight: '800',
                     }}
                     numberOfLines={1}
                   >
@@ -338,10 +339,10 @@ export default function StudentLeaderboardTab({
                     style={{
                       color: C.textMuted,
                       fontSize: sf(11, fontScale),
-                      fontWeight: '700',
+                      fontWeight: '600',
                     }}
                   >
-                    الانتصارات: {item.wins || 0} 🏆  •  الاختبارات:{' '}
+                    الانتصارات: {item.wins || 0}  •  الاختبارات:{' '}
                     {item.quizzesCompleted || 0}
                   </Text>
                 </View>
@@ -352,12 +353,13 @@ export default function StudentLeaderboardTab({
                   bgColor={
                     COLOR_THEMES[item.profileColor]?.primary || C.accentIndigo
                   }
+                  borderRadius={13}
                 />
 
                 <Text
                   style={{
                     fontSize: idx < 3 ? 20 : sf(13, fontScale),
-                    fontWeight: '900',
+                    fontWeight: '800',
                     color: C.textSecondary,
                     minWidth: 26,
                     textAlign: 'center',
@@ -376,15 +378,15 @@ export default function StudentLeaderboardTab({
 
 const styles = StyleSheet.create({
   scrollContent: {
-    padding: 14,
-    paddingBottom: 28,
-    gap: 12,
+    padding: 16,
+    paddingBottom: 30,
+    gap: 13,
   },
   card: {
-    borderRadius: 20,
+    borderRadius: 24,
     borderWidth: 1,
-    padding: 14,
-    gap: 8,
+    padding: 16,
+    gap: 10,
   },
   topProfileRow: {
     flexDirection: 'row',
@@ -393,10 +395,9 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   levelBadge: {
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     alignItems: 'center',
   },
   profileRight: {
@@ -411,30 +412,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  tipBox: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 12,
-  },
   boardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 2,
+    marginTop: 4,
+    paddingHorizontal: 2,
   },
   rankRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
+    borderRadius: 18,
+    paddingHorizontal: 13,
+    paddingVertical: 12,
     gap: 8,
   },
   ptsPill: {
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 11,
+    borderRadius: 999,
   },
   rankRight: {
     flex: 1,

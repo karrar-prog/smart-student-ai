@@ -22,7 +22,15 @@ import {
   requestRecordingPermissionsAsync,
   setAudioModeAsync,
 } from 'expo-audio';
-import { COLOR_THEMES, getThemePalette, sf, DEFAULT_FONT_SCALE } from '../theme';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  COLOR_THEMES,
+  getThemePalette,
+  sf,
+  DEFAULT_FONT_SCALE,
+  APPLE_CARD_SHADOW,
+  APPLE_SOFT_SHADOW,
+} from '../theme';
 import {
   addSmartLesson,
   deleteLesson,
@@ -1275,7 +1283,10 @@ export default function TeacherView({
           setPreviewLessonId(null);
         }}
       >
-        <View style={[styles.container, { backgroundColor: C.bg }]}>
+        <SafeAreaView
+          style={[styles.container, { backgroundColor: C.bg }]}
+          edges={['top', 'bottom', 'left', 'right']}
+        >
           <View
             style={[
               styles.header,
@@ -1561,7 +1572,7 @@ export default function TeacherView({
               </View>
             )}
           </ScrollView>
-        </View>
+        </SafeAreaView>
       </Modal>
 
       {/* نافذة تعديل/إضافة سؤال */}
@@ -2109,9 +2120,9 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   iconBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
+    width: 35,
+    height: 35,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2130,26 +2141,27 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 14,
   },
-  scrollContent: { padding: 14, paddingBottom: 34 },
+  scrollContent: { padding: 16, paddingBottom: 34 },
   card: {
-    borderRadius: 20,
+    borderRadius: 24,
     borderWidth: 1,
-    padding: 15,
-    gap: 10,
+    padding: 16,
+    gap: 11,
+    ...APPLE_CARD_SHADOW,
   },
-  sectionTitle: { fontWeight: '900', textAlign: 'right' },
-  fieldLabel: { fontWeight: '800', textAlign: 'right', marginTop: 2 },
+  sectionTitle: { fontWeight: '800', textAlign: 'right' },
+  fieldLabel: { fontWeight: '700', textAlign: 'right', marginTop: 2 },
   inputBox: {
     borderWidth: 1,
-    borderRadius: 13,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderRadius: 14,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
     fontWeight: '600',
   },
   textArea: {
     borderWidth: 1,
-    borderRadius: 13,
-    padding: 12,
+    borderRadius: 14,
+    padding: 13,
     minHeight: 88,
     fontWeight: '600',
   },

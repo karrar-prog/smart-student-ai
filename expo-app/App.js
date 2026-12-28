@@ -2,15 +2,19 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
+  TouchableOpacity,
   ActivityIndicator,
   BackHandler,
+  AppState,
   Alert,
   StyleSheet,
   Platform,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
+import * as Updates from 'expo-updates';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import SmartBookIcon from './src/components/SmartBookIcon';
 import AuthView from './src/components/AuthView';
 import AdminView from './src/components/AdminView';
@@ -20,6 +24,7 @@ import {
   getThemePalette,
   DEFAULT_FONT_SCALE,
   clampFontScale,
+  APPLE_SOFT_SHADOW,
 } from './src/theme';
 import {
   initDatabase,
@@ -43,10 +48,25 @@ function MainApp() {
   const [isReady, setIsReady] = useState(false);
   const [dbState, setDbState] = useState(getDatabaseState());
   const [session, setSession] = useState(null);
-  const [theme, setTheme] = useState('dark');
+  const [theme, setTheme] = useState('light');
   const [fontScale, setFontScale] = useState(DEFAULT_FONT_SCALE);
+  const [otaUpdateReady, setOtaUpdateReady] = useState(false);
 
   const C = getThemePalette(theme);
+
+  // فحص وتنزيل التحديثات المباشرة (Expo OTA Updates) بالخلفية تلقائياً بدون إزعاج
+  const checkAndFetchOtaUpdate = useCallback(async () => {
+    try {
+      if (__DEV__ || !Updates.isEnabled) return;
+      const update = await Updates.checkForUpdateAsync();
+      if (update.isAvailable) {
+        await Updates.fetchUpdateAsync();
+        setOtaUpdateReady(true);
+      }
+    } catch {
+      // تجاهل أي خطأ شبكة صامتاً كي لا يتأثر المستخدم
+    }
+  }, []);
 
   useEffect(() => {
     let unsub = null;
@@ -74,18 +94,25 @@ function MainApp() {
         if (mounted) {
           setIsReady(true);
           SplashScreen.hideAsync().catch(() => {});
+          checkAndFetchOtaUpdate();
         }
       }
     })();
 
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        checkAndFetchOtaUpdate();
+      }
+    });
+
     return () => {
       mounted = false;
       if (unsub) unsub();
+      appStateSub?.remove?.();
       stopAllAudioAndSpeech();
     };
-  }, []);
+  }, [checkAndFetchOtaUpdate]);
 
-  // حماية زر الرجوع في أندرويد كي لا يُغلق التطبيق فجأة بالخطأ
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -135,14 +162,22 @@ function MainApp() {
     return (
       <View style={[styles.splashBox, { backgroundColor: C.bg }]}>
         <StatusBar style={C.isLight ? 'dark' : 'light'} />
-        <SmartBookIcon size={64} />
+        <View
+          style={[
+            styles.splashIconCard,
+            { backgroundColor: C.bgCard, borderColor: C.border },
+            APPLE_SOFT_SHADOW,
+          ]}
+        >
+          <SmartBookIcon size={56} />
+        </View>
         <Text style={[styles.splashTitle, { color: C.text }]}>
           مساعد الطالب الذكي
         </Text>
         <ActivityIndicator
-          size="large"
-          color={C.accentIndigo}
-          style={{ marginTop: 14 }}
+          size="small"
+          color={C.accentSky}
+          style={{ marginTop: 12 }}
         />
       </View>
     );
@@ -157,6 +192,21 @@ function MainApp() {
         style={C.isLight ? 'dark' : 'light'}
         backgroundColor={C.headerBg}
       />
+
+      {/* شريط إشعار أبل الرشيق عند توفر تحديث مباشر OTA جاهز للتطبيق فوراً */}
+      {otaUpdateReady && (
+        <TouchableOpacity
+          onPress={() => Updates.reloadAsync().catch(() => {})}
+          activeOpacity={0.9}
+          style={[styles.otaBanner, { backgroundColor: C.accentSky }]}
+        >
+          <Ionicons name="sparkles" size={16} color="#FFFFFF" />
+          <Text style={styles.otaBannerText}>
+            يتوفر تحديث جديد جاهز — اضغط هنا للتحديث الفوري
+          </Text>
+        </TouchableOpacity>
+      )}
+
       <View style={[styles.appBody, { backgroundColor: C.bg }]}>
         {!session ? (
           <AuthView
@@ -208,20 +258,37 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  safeRoot: {
-    flex: 1,
-  },
-  appBody: {
-    flex: 1,
-  },
+  safeRoot: { flex: 1 },
+  appBody: { flex: 1 },
   splashBox: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
+    gap: 12,
+  },
+  splashIconCard: {
+    width: 92,
+    height: 92,
+    borderRadius: 28,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   splashTitle: {
     fontSize: 22,
-    fontWeight: '900',
+    fontWeight: '800',
+  },
+  otaBanner: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+  },
+  otaBannerText: {
+    color: '#FFFFFF',
+    fontSize: 12.5,
+    fontWeight: '800',
   },
 });

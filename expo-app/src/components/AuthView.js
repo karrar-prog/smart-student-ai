@@ -11,7 +11,13 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import SmartBookIcon from './SmartBookIcon';
-import { getThemePalette, sf, DEFAULT_FONT_SCALE } from '../theme';
+import {
+  getThemePalette,
+  sf,
+  DEFAULT_FONT_SCALE,
+  APPLE_CARD_SHADOW,
+  APPLE_SOFT_SHADOW,
+} from '../theme';
 import {
   loginAdmin,
   loginTeacherBySubject,
@@ -23,7 +29,7 @@ import {
 export default function AuthView({
   dbState,
   onLoginSuccess,
-  theme = 'dark',
+  theme = 'light',
   onToggleTheme,
   fontScale = DEFAULT_FONT_SCALE,
 }) {
@@ -75,7 +81,7 @@ export default function AuthView({
 
     if (activeTab === 'student') {
       if (!studentName.trim() || !studentCode.trim()) {
-        setErrorMsg('يرجى إدخال اسمك الرباعي أو الثلاثي والرمز السري للدخول.');
+        setErrorMsg('يرجى إدخال اسمك الكامل والرمز السري للدخول.');
         return;
       }
       const res = loginOrRegisterStudent(studentName, studentCode);
@@ -131,7 +137,7 @@ export default function AuthView({
 
   const activeAccent =
     activeTab === 'student'
-      ? C.accentIndigo
+      ? C.accentSky
       : activeTab === 'teacher'
       ? C.accentEmerald
       : C.accentAmber;
@@ -146,20 +152,21 @@ export default function AuthView({
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* شريط علوي لتبديل الوضع النهاري والليلي */}
+        {/* شريط علوي رشيق لتبديل الوضع الصباحي والليلي */}
         <View style={styles.topRow}>
           <TouchableOpacity
             onPress={onToggleTheme}
             style={[
-              styles.themeBtn,
+              styles.themePill,
               { backgroundColor: C.bgCard, borderColor: C.border },
+              APPLE_SOFT_SHADOW,
             ]}
             activeOpacity={0.8}
           >
             <Ionicons
-              name={C.isLight ? 'moon' : 'sunny'}
-              size={18}
-              color={C.isLight ? C.accentIndigo : '#fbbf24'}
+              name={C.isLight ? 'moon-outline' : 'sunny-outline'}
+              size={16}
+              color={C.isLight ? C.accentIndigo : C.accentAmber}
             />
             <Text
               style={{
@@ -173,15 +180,16 @@ export default function AuthView({
           </TouchableOpacity>
         </View>
 
-        {/* الشعار والعنوان */}
+        {/* الهوية البصرية الهادئة والملونة للأطفال */}
         <View style={styles.heroBox}>
           <View
             style={[
-              styles.logoCircle,
+              styles.logoSquircle,
               {
-                backgroundColor: C.isLight ? '#ffffff' : '#1e293b',
-                borderColor: C.isLight ? '#e0e7ff' : '#334155',
+                backgroundColor: C.bgCard,
+                borderColor: C.border,
               },
+              APPLE_CARD_SHADOW,
             ]}
           >
             <SmartBookIcon size={50} />
@@ -200,28 +208,54 @@ export default function AuthView({
               { color: C.textMuted, fontSize: sf(13, fontScale) },
             ]}
           >
-            منصة المراجعة التفاعلية والتحديات الذكية بالذكاء الاصطناعي
+            تعلّم بذكاء، استمع بالفصحى، وتحدَّ أصدقاءك بمرح
           </Text>
+
+          {/* شارات ألوان مبهجة وهادئة للأطفال */}
+          <View style={styles.kidsHighlightsRow}>
+            {[
+              { icon: 'sparkles', label: 'معلم ذكي', bg: C.badgeIndigoBg, fg: C.badgeIndigoText },
+              { icon: 'volume-high', label: 'صوت فصيح', bg: C.badgeSkyBg, fg: C.badgeSkyText },
+              { icon: 'trophy', label: 'تحديات مرحة', bg: C.badgeAmberBg, fg: C.badgeAmberText },
+            ].map((pill, i) => (
+              <View
+                key={i}
+                style={[styles.kidBadge, { backgroundColor: pill.bg }]}
+              >
+                <Ionicons name={pill.icon} size={12} color={pill.fg} />
+                <Text
+                  style={{
+                    color: pill.fg,
+                    fontSize: sf(10.5, fontScale),
+                    fontWeight: '800',
+                  }}
+                >
+                  {pill.label}
+                </Text>
+              </View>
+            ))}
+          </View>
         </View>
 
-        {/* بطاقة تسجيل الدخول */}
+        {/* بطاقة تسجيل الدخول — Apple Inset Card */}
         <View
           style={[
             styles.card,
             { backgroundColor: C.bgCard, borderColor: C.border },
+            APPLE_CARD_SHADOW,
           ]}
         >
-          {/* تبويبات الأدوار الثلاثة */}
+          {/* Apple Segmented Control للأدوار الثلاثة */}
           <View
             style={[
-              styles.tabsRow,
-              { backgroundColor: C.bgCardAlt, borderColor: C.border },
+              styles.segmentedWrap,
+              { backgroundColor: C.bgCardAlt },
             ]}
           >
             {[
-              { id: 'student', label: 'الطالب', icon: 'school', color: C.accentIndigo },
-              { id: 'teacher', label: 'الأستاذ', icon: 'book', color: C.accentEmerald },
-              { id: 'admin', label: 'الإدارة', icon: 'shield-checkmark', color: C.accentAmber },
+              { id: 'student', label: 'الطالب', icon: 'school-outline', color: C.accentSky },
+              { id: 'teacher', label: 'الأستاذ', icon: 'book-outline', color: C.accentEmerald },
+              { id: 'admin', label: 'الإدارة', icon: 'shield-checkmark-outline', color: C.accentAmber },
             ].map((tab) => {
               const active = activeTab === tab.id;
               return (
@@ -232,28 +266,36 @@ export default function AuthView({
                     setErrorMsg('');
                   }}
                   style={[
-                    styles.tabBtn,
-                    active && { backgroundColor: tab.color },
+                    styles.segmentBtn,
+                    active && [
+                      { backgroundColor: C.bgCard },
+                      APPLE_SOFT_SHADOW,
+                    ],
                   ]}
                   activeOpacity={0.85}
                 >
-                  <View style={styles.tabInner}>
+                  <View style={styles.segmentInner}>
                     <Ionicons
                       name={tab.icon}
                       size={16}
-                      color={active ? '#ffffff' : C.textMuted}
+                      color={active ? tab.color : C.textMuted}
                     />
                     <Text
                       style={{
-                        color: active ? '#ffffff' : C.textSecondary,
+                        color: active ? C.text : C.textMuted,
                         fontSize: sf(12.5, fontScale),
-                        fontWeight: '800',
+                        fontWeight: active ? '800' : '700',
                       }}
                     >
                       {tab.label}
                     </Text>
                     {tab.id === 'admin' && pendingStudentsCount > 0 && (
-                      <View style={styles.pendingDot}>
+                      <View
+                        style={[
+                          styles.pendingDot,
+                          { backgroundColor: C.accentRose },
+                        ]}
+                      >
                         <Text style={styles.pendingDotText}>
                           {pendingStudentsCount}
                         </Text>
@@ -265,15 +307,11 @@ export default function AuthView({
             })}
           </View>
 
-          {/* رسالة الخطأ */}
           {!!errorMsg && (
             <View
               style={[
                 styles.errorBox,
-                {
-                  backgroundColor: C.badgeRoseBg,
-                  borderColor: C.accentRose,
-                },
+                { backgroundColor: C.badgeRoseBg },
               ]}
             >
               <Ionicons name="alert-circle" size={18} color={C.accentRose} />
@@ -291,7 +329,6 @@ export default function AuthView({
             </View>
           )}
 
-          {/* حقول الإدخال حسب الدور */}
           {activeTab === 'student' && (
             <View style={styles.fieldsWrap}>
               <Text
@@ -305,10 +342,10 @@ export default function AuthView({
               <View
                 style={[
                   styles.inputRow,
-                  { backgroundColor: C.bgInput, borderColor: C.borderStrong },
+                  { backgroundColor: C.bgInput, borderColor: C.border },
                 ]}
               >
-                <Ionicons name="person-outline" size={18} color={C.textMuted} />
+                <Ionicons name="person-outline" size={18} color={C.accentSky} />
                 <TextInput
                   value={studentName}
                   onChangeText={setStudentName}
@@ -328,12 +365,12 @@ export default function AuthView({
                   { color: C.textSecondary, fontSize: sf(12.5, fontScale) },
                 ]}
               >
-                الرمز السري (كلمة المرور)
+                الرمز السري
               </Text>
               <View
                 style={[
                   styles.inputRow,
-                  { backgroundColor: C.bgInput, borderColor: C.borderStrong },
+                  { backgroundColor: C.bgInput, borderColor: C.border },
                 ]}
               >
                 <TouchableOpacity
@@ -367,9 +404,10 @@ export default function AuthView({
                   fontSize: sf(11.5, fontScale),
                   textAlign: 'right',
                   lineHeight: sf(18, fontScale),
+                  marginTop: 2,
                 }}
               >
-                💡 إذا كنت طالباً جديداً سيتم إنشاء حسابك تلقائياً، وإذا سجلت سابقاً سيعود بك لنفس حسابك ونقاطك.
+                يتم إنشاء حساب جديد تلقائياً للطالب الجديد، واسترجاع النقاط والدروس للطلاب المسجلين.
               </Text>
             </View>
           )}
@@ -387,10 +425,14 @@ export default function AuthView({
               <View
                 style={[
                   styles.inputRow,
-                  { backgroundColor: C.bgInput, borderColor: C.borderStrong },
+                  { backgroundColor: C.bgInput, borderColor: C.border },
                 ]}
               >
-                <Ionicons name="person-circle-outline" size={18} color={C.textMuted} />
+                <Ionicons
+                  name="person-circle-outline"
+                  size={18}
+                  color={C.accentEmerald}
+                />
                 <TextInput
                   value={teacherUser}
                   onChangeText={setTeacherUser}
@@ -416,7 +458,7 @@ export default function AuthView({
               <View
                 style={[
                   styles.inputRow,
-                  { backgroundColor: C.bgInput, borderColor: C.borderStrong },
+                  { backgroundColor: C.bgInput, borderColor: C.border },
                 ]}
               >
                 <TouchableOpacity onPress={() => setShowPassword((p) => !p)}>
@@ -457,10 +499,14 @@ export default function AuthView({
               <View
                 style={[
                   styles.inputRow,
-                  { backgroundColor: C.bgInput, borderColor: C.borderStrong },
+                  { backgroundColor: C.bgInput, borderColor: C.border },
                 ]}
               >
-                <Ionicons name="shield-outline" size={18} color={C.textMuted} />
+                <Ionicons
+                  name="shield-outline"
+                  size={18}
+                  color={C.accentAmber}
+                />
                 <TextInput
                   value={adminUser}
                   onChangeText={setAdminUser}
@@ -486,7 +532,7 @@ export default function AuthView({
               <View
                 style={[
                   styles.inputRow,
-                  { backgroundColor: C.bgInput, borderColor: C.borderStrong },
+                  { backgroundColor: C.bgInput, borderColor: C.border },
                 ]}
               >
                 <TouchableOpacity onPress={() => setShowPassword((p) => !p)}>
@@ -514,13 +560,12 @@ export default function AuthView({
             </View>
           )}
 
-          {/* زر الدخول */}
+          {/* زر الدخول بتصميم أبل النظيف */}
           <TouchableOpacity
             onPress={handleSubmit}
             style={[styles.submitBtn, { backgroundColor: activeAccent }]}
-            activeOpacity={0.85}
+            activeOpacity={0.86}
           >
-            <Ionicons name="log-in-outline" size={20} color="#ffffff" />
             <Text style={[styles.submitText, { fontSize: sf(15, fontScale) }]}>
               {activeTab === 'student'
                 ? 'دخول الطالب'
@@ -528,19 +573,19 @@ export default function AuthView({
                 ? 'دخول بوابة الأستاذ'
                 : 'دخول لوحة الإدارة'}
             </Text>
+            <Ionicons name="arrow-back" size={18} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
 
-        {/* توقيع المبرمج */}
         <View style={styles.footerBox}>
           <Text
             style={{
               color: C.textMuted,
               fontSize: sf(12, fontScale),
-              fontWeight: '700',
+              fontWeight: '600',
             }}
           >
-            تمت البرمجة بواسطة مجتبى كرار ✨
+            تمت البرمجة بواسطة مجتبى كرار
           </Text>
         </View>
       </ScrollView>
@@ -552,41 +597,36 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   scrollContent: {
     flexGrow: 1,
-    paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingHorizontal: 22,
+    paddingVertical: 18,
     justifyContent: 'center',
   },
   topRow: {
     flexDirection: 'row',
     justifyContent: 'flex-start',
-    marginBottom: 14,
+    marginBottom: 16,
   },
-  themeBtn: {
+  themePill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 12,
+    paddingHorizontal: 13,
     paddingVertical: 8,
-    borderRadius: 14,
+    borderRadius: 999,
     borderWidth: 1,
   },
   heroBox: {
     alignItems: 'center',
-    marginBottom: 22,
+    marginBottom: 24,
   },
-  logoCircle: {
-    width: 84,
-    height: 84,
+  logoSquircle: {
+    width: 86,
+    height: 86,
     borderRadius: 26,
-    borderWidth: 1.5,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
-    shadowColor: '#4f46e5',
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 6,
+    marginBottom: 14,
   },
   appTitle: {
     fontWeight: '900',
@@ -596,39 +636,48 @@ const styles = StyleSheet.create({
   appSubtitle: {
     textAlign: 'center',
     lineHeight: 20,
+    fontWeight: '600',
+  },
+  kidsHighlightsRow: {
+    flexDirection: 'row-reverse',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 7,
+    marginTop: 12,
+  },
+  kidBadge: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
   },
   card: {
-    borderRadius: 24,
+    borderRadius: 26,
     borderWidth: 1,
-    padding: 18,
-    gap: 14,
-    shadowColor: '#000',
-    shadowOpacity: 0.14,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 4,
+    padding: 20,
+    gap: 15,
   },
-  tabsRow: {
+  segmentedWrap: {
     flexDirection: 'row-reverse',
-    borderRadius: 16,
+    borderRadius: 15,
     padding: 4,
-    borderWidth: 1,
     gap: 4,
   },
-  tabBtn: {
+  segmentBtn: {
     flex: 1,
-    borderRadius: 12,
-    paddingVertical: 10,
+    borderRadius: 11,
+    paddingVertical: 9,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tabInner: {
+  segmentInner: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
     gap: 5,
   },
   pendingDot: {
-    backgroundColor: '#ef4444',
     minWidth: 18,
     height: 18,
     borderRadius: 9,
@@ -647,13 +696,12 @@ const styles = StyleSheet.create({
     gap: 8,
     padding: 12,
     borderRadius: 14,
-    borderWidth: 1,
   },
   fieldsWrap: {
     gap: 8,
   },
   label: {
-    fontWeight: '800',
+    fontWeight: '700',
     textAlign: 'right',
     marginTop: 4,
   },
@@ -661,14 +709,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    minHeight: 48,
-    gap: 8,
+    borderRadius: 15,
+    paddingHorizontal: 14,
+    minHeight: 50,
+    gap: 10,
   },
   input: {
     flex: 1,
-    paddingVertical: 10,
+    paddingVertical: 11,
     fontWeight: '600',
   },
   submitBtn: {
@@ -677,15 +725,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     borderRadius: 16,
-    paddingVertical: 14,
-    marginTop: 6,
+    paddingVertical: 15,
+    marginTop: 4,
   },
   submitText: {
     color: '#ffffff',
-    fontWeight: '900',
+    fontWeight: '800',
   },
   footerBox: {
-    marginTop: 22,
+    marginTop: 24,
     alignItems: 'center',
   },
 });

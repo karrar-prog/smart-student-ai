@@ -3,7 +3,7 @@
     "name": "مساعد الطالب الذكي",
     "slug": "smart-student-ai",
     "scheme": "smartstudentai",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -19,10 +19,19 @@
         "projectId": "8038fada-b3fe-4ab4-9aa8-6dc8599c9491"
       }
     },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/8038fada-b3fe-4ab4-9aa8-6dc8599c9491",
+      "enabled": true,
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.smartstudent.ai",
-      "buildNumber": "2",
+      "buildNumber": "4",
       "infoPlist": {
         "NSMicrophoneUsageDescription": "يحتاج التطبيق للوصول إلى المايكروفون لتسجيل التوجيه الصوتي للمعلم.",
         "NSCameraUsageDescription": "يحتاج التطبيق للوصول إلى الكاميرا لتصوير الدروس أو تغيير الصورة الشخصية.",
@@ -32,7 +41,7 @@
     },
     "android": {
       "package": "com.smartstudent.ai",
-      "versionCode": 2,
+      "versionCode": 3,
       "icon": "./assets/icon.png",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",

@@ -11,7 +11,14 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AvatarBadge } from './RareAvatars';
-import { COLOR_THEMES, getThemePalette, sf, DEFAULT_FONT_SCALE } from '../theme';
+import {
+  COLOR_THEMES,
+  getThemePalette,
+  sf,
+  DEFAULT_FONT_SCALE,
+  APPLE_CARD_SHADOW,
+  APPLE_SOFT_SHADOW,
+} from '../theme';
 import {
   addPointsToStudent,
   createChallengeRoom,
@@ -1276,9 +1283,9 @@ export default function StudentChallengesTab({
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scrollContent: {
-    padding: 14,
-    paddingBottom: 28,
-    gap: 12,
+    padding: 16,
+    paddingBottom: 30,
+    gap: 13,
   },
   subTabsBar: {
     flexDirection: 'row',
@@ -1286,6 +1293,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: 4,
     gap: 4,
+    ...APPLE_SOFT_SHADOW,
   },
   subTabBtn: {
     flex: 1,
@@ -1294,10 +1302,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   card: {
-    borderRadius: 20,
+    borderRadius: 24,
     borderWidth: 1,
-    padding: 15,
-    gap: 10,
+    padding: 16,
+    gap: 11,
+    ...APPLE_CARD_SHADOW,
   },
   rowBtns: {
     flexDirection: 'row',
@@ -1306,34 +1315,36 @@ const styles = StyleSheet.create({
   },
   inputBox: {
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderRadius: 14,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
     fontWeight: '700',
   },
   smallBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
   },
   tierBtn: {
     flex: 1,
-    borderRadius: 15,
+    borderRadius: 18,
     borderWidth: 1.5,
-    padding: 11,
+    padding: 13,
     alignItems: 'center',
-    gap: 3,
+    gap: 4,
+    ...APPLE_SOFT_SHADOW,
   },
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    minHeight: 45,
+    borderRadius: 16,
+    paddingHorizontal: 13,
+    minHeight: 48,
+    ...APPLE_SOFT_SHADOW,
   },
   searchInput: {
     flex: 1,
@@ -1346,8 +1357,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 10,
     borderWidth: 1,
-    borderRadius: 16,
-    padding: 12,
+    borderRadius: 18,
+    padding: 13,
+    ...APPLE_SOFT_SHADOW,
   },
   lobbyHeader: {
     flexDirection: 'row',
