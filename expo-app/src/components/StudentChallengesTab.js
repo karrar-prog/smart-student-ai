@@ -6,11 +6,11 @@ import {
   TouchableOpacity,
   ScrollView,
   Modal,
-  Alert,
   StyleSheet,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AvatarBadge } from './RareAvatars';
+import AppDialogModal from './AppDialogModal';
 import {
   COLOR_THEMES,
   getThemePalette,
@@ -18,12 +18,14 @@ import {
   DEFAULT_FONT_SCALE,
   APPLE_CARD_SHADOW,
   APPLE_SOFT_SHADOW,
+  useTabletLayout,
 } from '../theme';
 import {
   addPointsToStudent,
   createChallengeRoom,
-  joinChallengeRoom,
   inviteStudentToChallengeRoom,
+  acceptChallengeInvitation,
+  declineChallengeInvitation,
   addBotToChallengeRoom,
   startChallengeGame,
   cancelChallengeRoom,
@@ -53,6 +55,7 @@ export default function StudentChallengesTab({
   dbState,
   lessons = [],
   classmates = [],
+  pendingInvitations = [],
   activeRoomId,
   setActiveRoomId,
   initialSubTab = 'friends',
@@ -62,11 +65,17 @@ export default function StudentChallengesTab({
   fontScale = DEFAULT_FONT_SCALE,
 }) {
   const C = getThemePalette(theme);
+  const { isTablet, contentMaxWidth } = useTabletLayout();
   const [subTab, setSubTab] = useState(initialSubTab); // 'friends' | 'quiz'
   const [searchQuery, setSearchQuery] = useState('');
   const [challengeTier, setChallengeTier] = useState('standard'); // 'standard' | 'champions'
-  const [joinCode, setJoinCode] = useState('');
   const [showInviteModal, setShowInviteModal] = useState(false);
+  const [showInlineInvite, setShowInlineInvite] = useState(true);
+  const [inviteSearch, setInviteSearch] = useState('');
+  const [dialog, setDialog] = useState(null);
+
+  const closeDialog = () => setDialog(null);
+  const openDialog = (config) => setDialog({ visible: true, ...config });
 
   // حالة الامتحان السريع
   const [quizLesson, setQuizLesson] = useState(null);
@@ -192,7 +201,14 @@ export default function StudentChallengesTab({
   const startQuickQuizForLesson = (les) => {
     const qs = shuffleArray(les?.aiQuestions || []).slice(0, 5);
     if (qs.length === 0) {
-      Alert.alert('تنبيه', 'هذا الدرس لا يحتوي على أسئلة اختبار حالياً.');
+      openDialog({
+        title: 'لا توجد أسئلة متوفرة',
+        subtitle: 'هذا الدرس لا يحتوي على أسئلة اختبار حالياً.',
+        icon: 'help-circle-outline',
+        iconColor: C.accentAmber,
+        iconBg: C.badgeAmberBg,
+        buttons: [{ text: 'حسناً', variant: 'primary', onPress: closeDialog }],
+      });
       return;
     }
     setSubTab('quiz');
@@ -228,14 +244,25 @@ export default function StudentChallengesTab({
 
   const handleCreateRoom = (les) => {
     if (challengeTier === 'champions' && (student?.points || 0) < 100) {
-      Alert.alert(
-        '🔒 بطولة النخبة مقفولة',
-        'تحتاج إلى 100 نقطة على الأقل لفتح بطولة النخبة (+100 نقطة).'
-      );
+      openDialog({
+        title: 'بطولة النخبة مقفولة',
+        subtitle: 'تحتاج إلى 100 نقطة على الأقل لفتح بطولة النخبة (+100 نقطة).',
+        icon: 'lock-closed-outline',
+        iconColor: C.accentAmber,
+        iconBg: C.badgeAmberBg,
+        buttons: [{ text: 'حسناً', variant: 'primary', onPress: closeDialog }],
+      });
       return;
     }
     if (!les?.aiQuestions?.length) {
-      Alert.alert('تنبيه', 'لا توجد أسئلة لهذا الدرس.');
+      openDialog({
+        title: 'لا توجد أسئلة',
+        subtitle: 'هذا الدرس لا يحتوي على أسئلة للتحدي حالياً.',
+        icon: 'alert-circle-outline',
+        iconColor: C.accentAmber,
+        iconBg: C.badgeAmberBg,
+        buttons: [{ text: 'حسناً', variant: 'primary', onPress: closeDialog }],
+      });
       return;
     }
     const created = createChallengeRoom({
@@ -243,27 +270,66 @@ export default function StudentChallengesTab({
       lesson: les,
       challengeTier,
     });
+    setShowInlineInvite(true);
+    setInviteSearch('');
     setActiveRoomId(created.id);
-  };
-
-  const handleJoinByCode = () => {
-    if (!joinCode.trim()) return;
-    const res = joinChallengeRoom({ roomCode: joinCode, student });
-    if (res?.error) {
-      Alert.alert('تنبيه', res.error);
-      return;
-    }
-    setJoinCode('');
-    setActiveRoomId(res.room.id);
   };
 
   const handleStartRoom = () => {
     if (!activeRoom) return;
-    if ((activeRoom.players || []).length < 2) {
-      Alert.alert(
-        'لا يمكنك البدء!',
-        'لا يمكنك البدء لم تدعو أحد! اضغط على "+ دعوة أصدقاء" أو أضف لاعباً ذكياً أولاً.'
-      );
+    const players = activeRoom.players || [];
+    if (players.length < 2) {
+      openDialog({
+        title: 'لا يمكنك البدء بعد',
+        subtitle:
+          'لم تدعُ أي شخص للمسابقة بعد. يمكنك دعوة أصدقائك أو اللعب مع الذكاء الاصطناعي.',
+        icon: 'people-outline',
+        iconColor: C.accentAmber,
+        iconBg: C.badgeAmberBg,
+        buttons: [
+          {
+            text: 'دعوة أصدقاء',
+            variant: 'primary',
+            onPress: () => {
+              closeDialog();
+              setShowInlineInvite(true);
+              setShowInviteModal(true);
+            },
+          },
+          {
+            text: 'حسناً',
+            variant: 'secondary',
+            onPress: closeDialog,
+          },
+        ],
+      });
+      return;
+    }
+    const readyCount = players.filter((p) => p.hasAccepted !== false).length;
+    if (readyCount < 2) {
+      openDialog({
+        title: 'بانتظار قبول الدعوة',
+        subtitle:
+          'لم يقبل أي صديق الدعوة بعد. انتظر قليلاً أو اختر اللعب مع الذكاء الاصطناعي للبدء فوراً.',
+        icon: 'time-outline',
+        iconColor: C.accentAmber,
+        iconBg: C.badgeAmberBg,
+        buttons: [
+          {
+            text: 'العب مع الذكاء الاصطناعي',
+            variant: 'emerald',
+            onPress: () => {
+              closeDialog();
+              addBotToChallengeRoom(activeRoom.id);
+            },
+          },
+          {
+            text: 'انتظار',
+            variant: 'secondary',
+            onPress: closeDialog,
+          },
+        ],
+      });
       return;
     }
     startChallengeGame(activeRoom.id);
@@ -290,15 +356,35 @@ export default function StudentChallengesTab({
   if (activeRoom) {
     const isHost = activeRoom.hostId === student?.id;
     const currentQ = activeRoom.questions?.[activeRoom.currentQuestionIndex || 0];
-    const inviteCandidates = classmates.filter(
+    // إظهار زملاء نفس المرحلة الدراسية والمدرسة فقط
+    const allStagePeers = classmates.filter(
       (c) =>
         c.id !== student?.id &&
-        !activeRoom.players.some((p) => p.id === c.id)
+        c.stageId === student?.stageId &&
+        c.schoolId === student?.schoolId
     );
+    const normInviteQ = normalizeArabicSearch(inviteSearch);
+    const filteredStagePeers = normInviteQ
+      ? allStagePeers.filter((c) =>
+          normalizeArabicSearch(c.name).includes(normInviteQ)
+        )
+      : allStagePeers;
+    const totalInvitePeers = allStagePeers.length;
 
     return (
       <View style={[styles.container, { backgroundColor: C.bg }]}>
-        <ScrollView contentContainerStyle={styles.scrollContent}>
+        <ScrollView
+          contentContainerStyle={[
+            styles.scrollContent,
+            isTablet && {
+              padding: 24,
+              gap: 16,
+              maxWidth: contentMaxWidth,
+              width: '100%',
+              alignSelf: 'center',
+            },
+          ]}
+        >
           {/* حالة الانتظار (Lobby) */}
           {activeRoom.status === 'waiting' && (
             <View
@@ -325,15 +411,15 @@ export default function StudentChallengesTab({
                     إلغاء الغرفة
                   </Text>
                 </TouchableOpacity>
-                <View style={[styles.codeBadge, { backgroundColor: C.badgeAmberBg }]}>
+                <View style={[styles.codeBadge, { backgroundColor: C.badgeIndigoBg }]}>
                   <Text
                     style={{
-                      color: C.badgeAmberText,
-                      fontSize: sf(14, fontScale),
+                      color: C.badgeIndigoText,
+                      fontSize: sf(13, fontScale),
                       fontWeight: '900',
                     }}
                   >
-                    كود الغرفة: {activeRoom.roomCode}
+                    ⚔️ غرفة التحدي
                   </Text>
                 </View>
               </View>
@@ -420,43 +506,232 @@ export default function StudentChallengesTab({
               </View>
 
               {isHost && (
-                <View style={{ gap: 8 }}>
+                <View style={{ gap: 10 }}>
                   <View style={styles.rowBtns}>
                     <TouchableOpacity
                       onPress={() => addBotToChallengeRoom(activeRoom.id)}
                       style={[
                         styles.actionBtn,
-                        { backgroundColor: C.bgCardAlt, borderWidth: 1, borderColor: C.borderStrong },
+                        {
+                          backgroundColor: C.bgCardAlt,
+                          borderWidth: 1,
+                          borderColor: C.borderStrong,
+                        },
                       ]}
+                      activeOpacity={0.82}
                     >
                       <Text
                         style={{
                           color: C.text,
-                          fontSize: sf(12, fontScale),
+                          fontSize: sf(11.5, fontScale),
                           fontWeight: '800',
+                          textAlign: 'center',
                         }}
                       >
-                        🤖 + لاعب ذكي
+                        🤖 العب مع الذكاء الاصطناعي
                       </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
-                      onPress={() => setShowInviteModal(true)}
+                      onPress={() => setShowInlineInvite((prev) => !prev)}
                       style={[
                         styles.actionBtn,
                         { backgroundColor: C.accentIndigo },
                       ]}
+                      activeOpacity={0.82}
                     >
                       <Text
                         style={{
                           color: '#ffffff',
-                          fontSize: sf(12.5, fontScale),
+                          fontSize: sf(12, fontScale),
                           fontWeight: '900',
+                          textAlign: 'center',
                         }}
                       >
-                        + دعوة أصدقاء
+                        + دعوة أصدقاء ({totalInvitePeers})
                       </Text>
                     </TouchableOpacity>
                   </View>
+
+                  {/* قائمة دعوة الأصدقاء المباشرة فور إنشاء المسابقة */}
+                  {showInlineInvite && (
+                    <View
+                      style={[
+                        styles.inlineInviteBox,
+                        {
+                          backgroundColor: C.bgCardAlt,
+                          borderColor: C.border,
+                        },
+                      ]}
+                    >
+                      <View style={styles.lobbyHeader}>
+                        <TouchableOpacity
+                          onPress={() => setShowInviteModal(true)}
+                          style={[
+                            styles.miniExpandBtn,
+                            { backgroundColor: C.badgeIndigoBg },
+                          ]}
+                        >
+                          <Text
+                            style={{
+                              color: C.badgeIndigoText,
+                              fontSize: sf(10.5, fontScale),
+                              fontWeight: '800',
+                            }}
+                          >
+                            عرض الكل
+                          </Text>
+                        </TouchableOpacity>
+                        <Text
+                          style={{
+                            color: C.text,
+                            fontSize: sf(12.5, fontScale),
+                            fontWeight: '800',
+                          }}
+                        >
+                          👥 ادعُ أصدقاءك للمسابقة
+                        </Text>
+                      </View>
+
+                      {totalInvitePeers > 3 && (
+                        <View
+                          style={[
+                            styles.inviteSearchRow,
+                            {
+                              backgroundColor: C.bgCard,
+                              borderColor: C.border,
+                            },
+                          ]}
+                        >
+                          {!!inviteSearch && (
+                            <TouchableOpacity
+                              onPress={() => setInviteSearch('')}
+                            >
+                              <Ionicons
+                                name="close-circle"
+                                size={16}
+                                color={C.textMuted}
+                              />
+                            </TouchableOpacity>
+                          )}
+                          <TextInput
+                            value={inviteSearch}
+                            onChangeText={setInviteSearch}
+                            placeholder="ابحث عن اسم صديق..."
+                            placeholderTextColor={C.textMuted}
+                            textAlign="right"
+                            style={{
+                              flex: 1,
+                              color: C.text,
+                              fontSize: sf(12.5, fontScale),
+                              fontWeight: '600',
+                              paddingVertical: 6,
+                            }}
+                          />
+                          <Ionicons
+                            name="search"
+                            size={15}
+                            color={C.textMuted}
+                          />
+                        </View>
+                      )}
+
+                      {filteredStagePeers.length === 0 ? (
+                        <Text
+                          style={{
+                            color: C.textMuted,
+                            fontSize: sf(12, fontScale),
+                            textAlign: 'center',
+                            paddingVertical: 10,
+                          }}
+                        >
+                          لا يوجد زملاء آخرون في مرحلتك الدراسية حالياً. يمكنك الضغط على
+                          العب مع الذكاء الاصطناعي للبدء فوراً!
+                        </Text>
+                      ) : (
+                        <View style={{ gap: 7 }}>
+                          {filteredStagePeers.slice(0, 6).map((friend) => {
+                            const invited = activeRoom.players.some(
+                              (p) => p.id === friend.id
+                            );
+                            return (
+                              <View
+                                key={friend.id}
+                                style={[
+                                  styles.playerRow,
+                                  {
+                                    backgroundColor: C.bgCard,
+                                    borderColor: C.border,
+                                  },
+                                ]}
+                              >
+                                <TouchableOpacity
+                                  disabled={invited}
+                                  onPress={() =>
+                                    inviteStudentToChallengeRoom(
+                                      activeRoom.id,
+                                      friend
+                                    )
+                                  }
+                                  style={[
+                                    styles.smallBtn,
+                                    {
+                                      backgroundColor: invited
+                                        ? C.badgeEmeraldBg
+                                        : C.accentIndigo,
+                                      paddingVertical: 7,
+                                      paddingHorizontal: 12,
+                                    },
+                                  ]}
+                                >
+                                  <Text
+                                    style={{
+                                      color: invited
+                                        ? C.badgeEmeraldText
+                                        : '#ffffff',
+                                      fontSize: sf(11.5, fontScale),
+                                      fontWeight: '800',
+                                    }}
+                                  >
+                                    {invited ? 'تمت الدعوة ✓' : 'دعوة +'}
+                                  </Text>
+                                </TouchableOpacity>
+
+                                <View
+                                  style={{
+                                    flexDirection: 'row',
+                                    alignItems: 'center',
+                                    gap: 8,
+                                    flex: 1,
+                                    justifyContent: 'flex-end',
+                                  }}
+                                >
+                                  <Text
+                                    style={{
+                                      color: C.text,
+                                      fontSize: sf(12.5, fontScale),
+                                      fontWeight: '800',
+                                    }}
+                                    numberOfLines={1}
+                                  >
+                                    {friend.name}
+                                  </Text>
+                                  <AvatarBadge
+                                    avatar={friend.avatar}
+                                    size={30}
+                                    bgColor={
+                                      COLOR_THEMES[friend.profileColor]
+                                        ?.primary || C.accentIndigo
+                                    }
+                                    borderRadius={10}
+                                  />
+                                </View>
+                              </View>
+                            );
+                          })}
+                        </View>
+                      )}
+                    </View>
+                  )}
 
                   <TouchableOpacity
                     onPress={handleStartRoom}
@@ -464,6 +739,7 @@ export default function StudentChallengesTab({
                       styles.startBtn,
                       { backgroundColor: C.accentEmerald },
                     ]}
+                    activeOpacity={0.85}
                   >
                     <Ionicons name="play" size={18} color="#ffffff" />
                     <Text
@@ -523,7 +799,13 @@ export default function StudentChallengesTab({
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ gap: 8 }}
+                contentContainerStyle={{
+                  minWidth: '100%',
+                  flexGrow: 1,
+                  flexDirection: 'row-reverse',
+                  justifyContent: 'flex-start',
+                  gap: 8,
+                }}
               >
                 {[...activeRoom.players]
                   .sort((a, b) => b.score - a.score)
@@ -752,8 +1034,8 @@ export default function StudentChallengesTab({
                   👥 دعوة زملاء صفك للتحدي
                 </Text>
               </View>
-              <ScrollView style={{ maxHeight: 280 }} contentContainerStyle={{ gap: 8 }}>
-                {inviteCandidates.length === 0 ? (
+              <ScrollView style={{ maxHeight: 320 }} contentContainerStyle={{ gap: 8 }}>
+                {filteredStagePeers.length === 0 ? (
                   <Text
                     style={{
                       color: C.textMuted,
@@ -762,57 +1044,67 @@ export default function StudentChallengesTab({
                       paddingVertical: 20,
                     }}
                   >
-                    لا يوجد زملاء آخرون في نفس المرحلة حالياً. يمكنك إضافة لاعب ذكي 🤖!
+                    لا يوجد زملاء آخرون في مرحلتك الدراسية حالياً. يمكنك الضغط على العب مع الذكاء الاصطناعي 🤖!
                   </Text>
                 ) : (
-                  inviteCandidates.map((friend) => (
-                    <View
-                      key={friend.id}
-                      style={[
-                        styles.playerRow,
-                        { backgroundColor: C.bgCardAlt, borderColor: C.border },
-                      ]}
-                    >
-                      <TouchableOpacity
-                        onPress={() => {
-                          inviteStudentToChallengeRoom(activeRoom.id, friend);
-                        }}
+                  filteredStagePeers.map((friend) => {
+                    const invited = activeRoom.players.some(
+                      (p) => p.id === friend.id
+                    );
+                    return (
+                      <View
+                        key={friend.id}
                         style={[
-                          styles.smallBtn,
-                          { backgroundColor: C.accentIndigo },
+                          styles.playerRow,
+                          { backgroundColor: C.bgCardAlt, borderColor: C.border },
                         ]}
                       >
-                        <Text
-                          style={{
-                            color: '#ffffff',
-                            fontSize: sf(12, fontScale),
-                            fontWeight: '900',
+                        <TouchableOpacity
+                          disabled={invited}
+                          onPress={() => {
+                            inviteStudentToChallengeRoom(activeRoom.id, friend);
                           }}
+                          style={[
+                            styles.smallBtn,
+                            {
+                              backgroundColor: invited
+                                ? C.badgeEmeraldBg
+                                : C.accentIndigo,
+                            },
+                          ]}
                         >
-                          إرسال دعوة
-                        </Text>
-                      </TouchableOpacity>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                        <Text
-                          style={{
-                            color: C.text,
-                            fontSize: sf(13, fontScale),
-                            fontWeight: '800',
-                          }}
-                        >
-                          {friend.name}
-                        </Text>
-                        <AvatarBadge
-                          avatar={friend.avatar}
-                          size={32}
-                          bgColor={
-                            COLOR_THEMES[friend.profileColor]?.primary ||
-                            C.accentIndigo
-                          }
-                        />
+                          <Text
+                            style={{
+                              color: invited ? C.badgeEmeraldText : '#ffffff',
+                              fontSize: sf(12, fontScale),
+                              fontWeight: '900',
+                            }}
+                          >
+                            {invited ? 'تمت الدعوة ✓' : 'إرسال دعوة'}
+                          </Text>
+                        </TouchableOpacity>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                          <Text
+                            style={{
+                              color: C.text,
+                              fontSize: sf(13, fontScale),
+                              fontWeight: '800',
+                            }}
+                          >
+                            {friend.name}
+                          </Text>
+                          <AvatarBadge
+                            avatar={friend.avatar}
+                            size={32}
+                            bgColor={
+                              COLOR_THEMES[friend.profileColor]?.primary ||
+                              C.accentIndigo
+                            }
+                          />
+                        </View>
                       </View>
-                    </View>
-                  ))
+                    );
+                  })
                 )}
               </ScrollView>
             </View>
@@ -826,6 +1118,20 @@ export default function StudentChallengesTab({
             <Text style={styles.countdownBig}>{countdownNum}</Text>
           </View>
         </Modal>
+
+        <AppDialogModal
+          visible={!!dialog?.visible}
+          onClose={closeDialog}
+          title={dialog?.title}
+          subtitle={dialog?.subtitle}
+          subtitleThin={dialog?.subtitleThin}
+          icon={dialog?.icon}
+          iconColor={dialog?.iconColor}
+          iconBg={dialog?.iconBg}
+          buttons={dialog?.buttons}
+          theme={theme}
+          fontScale={fontScale}
+        />
       </View>
     );
   }
@@ -836,7 +1142,18 @@ export default function StudentChallengesTab({
   if (quizLesson) {
     const currentQ = quizQuestions[quizIdx];
     return (
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          isTablet && {
+            padding: 24,
+            gap: 16,
+            maxWidth: contentMaxWidth,
+            width: '100%',
+            alignSelf: 'center',
+          },
+        ]}
+      >
         {quizFinished ? (
           <View
             style={[
@@ -998,7 +1315,16 @@ export default function StudentChallengesTab({
   // ========================
   return (
     <ScrollView
-      contentContainerStyle={styles.scrollContent}
+      contentContainerStyle={[
+        styles.scrollContent,
+        isTablet && {
+          padding: 24,
+          gap: 16,
+          maxWidth: contentMaxWidth,
+          width: '100%',
+          alignSelf: 'center',
+        },
+      ]}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
     >
@@ -1006,6 +1332,7 @@ export default function StudentChallengesTab({
       <View
         style={[
           styles.subTabsBar,
+          isTablet && { padding: 6, borderRadius: 18 },
           { backgroundColor: C.bgCard, borderColor: C.border },
         ]}
       >
@@ -1013,13 +1340,14 @@ export default function StudentChallengesTab({
           onPress={() => setSubTab('quiz')}
           style={[
             styles.subTabBtn,
+            isTablet && { paddingVertical: 14, borderRadius: 14 },
             subTab === 'quiz' && { backgroundColor: C.accentEmerald },
           ]}
         >
           <Text
             style={{
               color: subTab === 'quiz' ? '#ffffff' : C.textSecondary,
-              fontSize: sf(13, fontScale),
+              fontSize: sf(isTablet ? 15 : 13, fontScale),
               fontWeight: '900',
             }}
           >
@@ -1030,13 +1358,14 @@ export default function StudentChallengesTab({
           onPress={() => setSubTab('friends')}
           style={[
             styles.subTabBtn,
+            isTablet && { paddingVertical: 14, borderRadius: 14 },
             subTab === 'friends' && { backgroundColor: C.accentIndigo },
           ]}
         >
           <Text
             style={{
               color: subTab === 'friends' ? '#ffffff' : C.textSecondary,
-              fontSize: sf(13, fontScale),
+              fontSize: sf(isTablet ? 15 : 13, fontScale),
               fontWeight: '900',
             }}
           >
@@ -1047,61 +1376,98 @@ export default function StudentChallengesTab({
 
       {subTab === 'friends' && (
         <>
-          {/* الدخول بكود الغرفة */}
-          <View
-            style={[
-              styles.card,
-              { backgroundColor: C.bgCard, borderColor: C.border },
-            ]}
-          >
-            <Text
-              style={{
-                color: C.text,
-                fontSize: sf(13.5, fontScale),
-                fontWeight: '900',
-                textAlign: 'right',
-              }}
+          {/* دعوات التحدي الواردة من الزملاء (الانضمام عبر الدعوة فقط) */}
+          {pendingInvitations.length > 0 && (
+            <View
+              style={[
+                styles.card,
+                { backgroundColor: C.bgCard, borderColor: C.accentIndigo },
+              ]}
             >
-              🔑 انضم لغرفة صديقك بالكود
-            </Text>
-            <View style={styles.rowBtns}>
-              <TouchableOpacity
-                onPress={handleJoinByCode}
-                style={[
-                  styles.smallBtn,
-                  { backgroundColor: C.accentIndigo, paddingHorizontal: 16 },
-                ]}
+              <Text
+                style={{
+                  color: C.accentIndigo,
+                  fontSize: sf(13.5, fontScale),
+                  fontWeight: '900',
+                  textAlign: 'right',
+                }}
               >
-                <Text
-                  style={{
-                    color: '#ffffff',
-                    fontSize: sf(13, fontScale),
-                    fontWeight: '900',
-                  }}
+                📩 دعوات التحدي الواردة ({pendingInvitations.length})
+              </Text>
+              {pendingInvitations.map((invRoom) => (
+                <View
+                  key={invRoom.id}
+                  style={[
+                    styles.playerRow,
+                    { backgroundColor: C.bgCardAlt, borderColor: C.border },
+                  ]}
                 >
-                  انضمام
-                </Text>
-              </TouchableOpacity>
-              <TextInput
-                value={joinCode}
-                onChangeText={setJoinCode}
-                placeholder="أدخل كود الغرفة (4 أرقام)"
-                placeholderTextColor={C.textMuted}
-                keyboardType="number-pad"
-                textAlign="right"
-                style={[
-                  styles.inputBox,
-                  {
-                    flex: 1,
-                    backgroundColor: C.bgInput,
-                    borderColor: C.borderStrong,
-                    color: C.text,
-                    fontSize: sf(13.5, fontScale),
-                  },
-                ]}
-              />
+                  <View style={{ flexDirection: 'row', gap: 6 }}>
+                    <TouchableOpacity
+                      onPress={() =>
+                        declineChallengeInvitation(invRoom.id, student.id)
+                      }
+                      style={[
+                        styles.smallBtn,
+                        { backgroundColor: C.badgeRoseBg },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          color: C.badgeRoseText,
+                          fontSize: sf(11.5, fontScale),
+                          fontWeight: '800',
+                        }}
+                      >
+                        رفض
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => {
+                        acceptChallengeInvitation(invRoom.id, student.id);
+                        setActiveRoomId(invRoom.id);
+                      }}
+                      style={[
+                        styles.smallBtn,
+                        { backgroundColor: C.accentIndigo },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          color: '#ffffff',
+                          fontSize: sf(11.5, fontScale),
+                          fontWeight: '900',
+                        }}
+                      >
+                        قبول الدعوة
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                  <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                    <Text
+                      style={{
+                        color: C.text,
+                        fontSize: sf(13, fontScale),
+                        fontWeight: '800',
+                      }}
+                      numberOfLines={1}
+                    >
+                      ⚔️ {invRoom.hostName}
+                    </Text>
+                    <Text
+                      style={{
+                        color: C.textMuted,
+                        fontSize: sf(11, fontScale),
+                      }}
+                      numberOfLines={1}
+                    >
+                      {invRoom.lessonTitle}
+                    </Text>
+                  </View>
+                </View>
+              ))}
             </View>
-          </View>
+          )}
 
           {/* اختيار مستوى التحدي */}
           <View style={styles.rowBtns}>
@@ -1223,6 +1589,7 @@ export default function StudentChallengesTab({
               key={les.id}
               style={[
                 styles.lessonItem,
+                isTablet && { padding: 18, borderRadius: 20 },
                 { backgroundColor: C.bgCard, borderColor: C.border },
               ]}
             >
@@ -1234,6 +1601,11 @@ export default function StudentChallengesTab({
                 }
                 style={[
                   styles.smallBtn,
+                  isTablet && {
+                    paddingHorizontal: 20,
+                    paddingVertical: 13,
+                    borderRadius: 15,
+                  },
                   {
                     backgroundColor:
                       subTab === 'friends' ? C.accentIndigo : C.accentEmerald,
@@ -1243,7 +1615,7 @@ export default function StudentChallengesTab({
                 <Text
                   style={{
                     color: '#ffffff',
-                    fontSize: sf(12, fontScale),
+                    fontSize: sf(isTablet ? 14 : 12, fontScale),
                     fontWeight: '900',
                   }}
                 >
@@ -1255,7 +1627,7 @@ export default function StudentChallengesTab({
                 <Text
                   style={{
                     color: C.text,
-                    fontSize: sf(13.5, fontScale),
+                    fontSize: sf(isTablet ? 15.5 : 13.5, fontScale),
                     fontWeight: '900',
                   }}
                   numberOfLines={1}
@@ -1265,7 +1637,7 @@ export default function StudentChallengesTab({
                 <Text
                   style={{
                     color: C.textMuted,
-                    fontSize: sf(11.5, fontScale),
+                    fontSize: sf(isTablet ? 13 : 11.5, fontScale),
                     fontWeight: '700',
                   }}
                 >
@@ -1276,6 +1648,20 @@ export default function StudentChallengesTab({
           ))
         )}
       </View>
+
+      <AppDialogModal
+        visible={!!dialog?.visible}
+        onClose={closeDialog}
+        title={dialog?.title}
+        subtitle={dialog?.subtitle}
+        subtitleThin={dialog?.subtitleThin}
+        icon={dialog?.icon}
+        iconColor={dialog?.iconColor}
+        iconBg={dialog?.iconBg}
+        buttons={dialog?.buttons}
+        theme={theme}
+        fontScale={fontScale}
+      />
     </ScrollView>
   );
 }
@@ -1383,8 +1769,29 @@ const styles = StyleSheet.create({
   actionBtn: {
     flex: 1,
     paddingVertical: 11,
+    paddingHorizontal: 8,
     borderRadius: 13,
     alignItems: 'center',
+    justifyContent: 'center',
+  },
+  inlineInviteBox: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 12,
+    gap: 9,
+  },
+  miniExpandBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
+  },
+  inviteSearchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 10,
   },
   startBtn: {
     flexDirection: 'row-reverse',

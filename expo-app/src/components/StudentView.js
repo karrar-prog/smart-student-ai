@@ -1482,7 +1482,7 @@ export default function StudentView({
             dbState={dbState}
             lessons={stageLessons}
             classmates={classmates}
-            schoolStudents={schoolStudents}
+            pendingInvitations={pendingInvitations}
             activeRoomId={activeRoomId}
             setActiveRoomId={setActiveRoomId}
             initialSubTab={challengesSubTab}
