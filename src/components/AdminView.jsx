@@ -12,6 +12,7 @@ import {
   Settings,
   Search,
   X,
+  Pencil,
 } from 'lucide-react';
 import {
   addSchool,
@@ -19,6 +20,7 @@ import {
   addStage,
   deleteStage,
   addSubject,
+  updateSubject,
   deleteSubject,
   updateStudentJoinStatus,
   deleteStudent,
@@ -49,8 +51,14 @@ export default function AdminView({
   const [newSubjectName, setNewSubjectName] = useState('');
   const [newTeacherName, setNewTeacherName] = useState('');
   const [newTeacherUser, setNewTeacherUser] = useState('');
-  const [newTeacherPass, setNewTeacherPass] = useState('123');
+  const [newTeacherPass, setNewTeacherPass] = useState('');
   const [newSubjectIcon, setNewSubjectIcon] = useState('📚');
+
+  const [editingSubjectId, setEditingSubjectId] = useState(null);
+  const [editSubName, setEditSubName] = useState('');
+  const [editSubTeacher, setEditSubTeacher] = useState('');
+  const [editSubUser, setEditSubUser] = useState('');
+  const [editSubPass, setEditSubPass] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [studentSearchQuery, setStudentSearchQuery] = useState('');
 
@@ -219,7 +227,28 @@ export default function AdminView({
     setNewSubjectName('');
     setNewTeacherName('');
     setNewTeacherUser('');
-    setNewTeacherPass('123');
+    setNewTeacherPass('');
+  };
+
+  const startEditSubject = (sub) => {
+    setEditingSubjectId(sub.id);
+    setEditSubName(sub.name || '');
+    setEditSubTeacher(sub.teacherName || '');
+    setEditSubUser(sub.teacherUsername || '');
+    setEditSubPass(sub.teacherPassword || '');
+  };
+
+  const handleSaveEditSubject = (e) => {
+    e.preventDefault();
+    if (!editingSubjectId) return;
+    const res = updateSubject(editingSubjectId, {
+      name: editSubName,
+      teacherName: editSubTeacher,
+      teacherUsername: editSubUser,
+      teacherPassword: editSubPass,
+    });
+    if (res?.error) return;
+    setEditingSubjectId(null);
   };
 
   const getSchoolName = (id) =>
@@ -422,9 +451,9 @@ export default function AdminView({
                 ))}
               </div>
             ) : (
-              <div className="bg-slate-900/70 border border-slate-800 rounded-xl py-2.5 px-3 flex items-center justify-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                <span className="text-xs font-bold text-slate-300">
+              <div className="bg-slate-900 border border-slate-800 rounded-2xl py-5 px-4 flex items-center justify-center gap-2.5">
+                <CheckCircle2 className="w-6 h-6 text-emerald-400" />
+                <span className="text-base font-black text-white">
                   لا توجد طلبات
                 </span>
               </div>
@@ -646,38 +675,113 @@ export default function AdminView({
 
                 {stageSubjects.length > 0 && (
                   <div className="space-y-2">
-                    {stageSubjects.map((sub) => (
-                      <div
-                        key={sub.id}
-                        className="bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2"
-                      >
-                        <div className="min-w-0">
-                          <h3 className="text-xs font-black text-white truncate">
-                            {sub.name}
-                          </h3>
-                          <p className="text-[11px] text-slate-400 mt-0.5 truncate">
-                            {sub.teacherName} • {sub.teacherUsername} /{' '}
-                            {sub.teacherPassword}
-                          </p>
-                        </div>
+                    {stageSubjects.map((sub) => {
+                      if (editingSubjectId === sub.id) {
+                        return (
+                          <form
+                            key={sub.id}
+                            onSubmit={handleSaveEditSubject}
+                            className="bg-slate-950 border border-indigo-500/70 rounded-xl p-3 space-y-2"
+                          >
+                            <div className="grid grid-cols-2 gap-2">
+                              <input
+                                type="text"
+                                required
+                                value={editSubName}
+                                onChange={(e) => setEditSubName(e.target.value)}
+                                placeholder="المادة"
+                                className="w-full bg-slate-900 border border-slate-800 focus:border-indigo-500 rounded-xl px-2.5 py-1.5 text-xs text-white outline-none"
+                              />
+                              <input
+                                type="text"
+                                value={editSubTeacher}
+                                onChange={(e) =>
+                                  setEditSubTeacher(e.target.value)
+                                }
+                                placeholder="الأستاذ"
+                                className="w-full bg-slate-900 border border-slate-800 focus:border-indigo-500 rounded-xl px-2.5 py-1.5 text-xs text-white outline-none"
+                              />
+                            </div>
+                            <div className="grid grid-cols-2 gap-2">
+                              <input
+                                type="text"
+                                required
+                                value={editSubUser}
+                                onChange={(e) => setEditSubUser(e.target.value)}
+                                placeholder="اليوزر"
+                                className="w-full bg-slate-900 border border-slate-800 focus:border-indigo-500 rounded-xl px-2.5 py-1.5 text-xs text-white outline-none"
+                              />
+                              <input
+                                type="text"
+                                required
+                                value={editSubPass}
+                                onChange={(e) => setEditSubPass(e.target.value)}
+                                placeholder="الرمز"
+                                className="w-full bg-slate-900 border border-slate-800 focus:border-indigo-500 rounded-xl px-2.5 py-1.5 text-xs text-white outline-none"
+                              />
+                            </div>
+                            <div className="grid grid-cols-2 gap-2 pt-0.5">
+                              <button
+                                type="submit"
+                                className="btn-3d-indigo py-1.5 rounded-xl text-xs font-black text-white cursor-pointer"
+                              >
+                                حفظ
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingSubjectId(null)}
+                                className="bg-slate-800 hover:bg-slate-700 text-slate-200 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition"
+                              >
+                                إلغاء
+                              </button>
+                            </div>
+                          </form>
+                        );
+                      }
 
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setConfirmDelete({
-                              type: 'subject',
-                              id: sub.id,
-                              name: sub.teacherName,
-                              schoolName: getSchoolName(sub.schoolId),
-                            })
-                          }
-                          className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-rose-950/50 rounded-lg cursor-pointer transition shrink-0"
-                          title="حذف"
+                      return (
+                        <div
+                          key={sub.id}
+                          className="bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2"
                         >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    ))}
+                          <div className="min-w-0">
+                            <h3 className="text-xs font-black text-white truncate">
+                              {sub.name}
+                            </h3>
+                            <p className="text-[11px] text-slate-400 mt-0.5 truncate">
+                              {sub.teacherName} • {sub.teacherUsername} /{' '}
+                              {sub.teacherPassword}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => startEditSubject(sub)}
+                              className="p-1.5 text-indigo-300 hover:bg-indigo-950/60 rounded-lg cursor-pointer transition"
+                              title="تعديل"
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setConfirmDelete({
+                                  type: 'subject',
+                                  id: sub.id,
+                                  name: sub.teacherName,
+                                  schoolName: getSchoolName(sub.schoolId),
+                                })
+                              }
+                              className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-rose-950/50 rounded-lg cursor-pointer transition"
+                              title="حذف"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
 

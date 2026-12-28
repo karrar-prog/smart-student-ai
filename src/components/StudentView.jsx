@@ -1257,12 +1257,6 @@ export default function StudentView({
 
           <div className="pt-2 border-t border-slate-800 space-y-2">
             <button
-              onClick={() => updateStudentJoinStatus(student.id, 'approved')}
-              className="w-full bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-600/50 text-emerald-200 py-2.5 px-3 rounded-xl text-[11px] font-bold cursor-pointer transition"
-            >
-              ⚡ محاكاة موافقة مدير النظام الفورية (للتجربة بالمعرض)
-            </button>
-            <button
               onClick={() => updateStudentJoinStatus(student.id, 'none')}
               className="w-full text-slate-400 hover:text-white text-[11px] py-1 cursor-pointer"
             >

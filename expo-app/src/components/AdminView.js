@@ -25,6 +25,7 @@ import {
   addStage,
   deleteStage,
   addSubject,
+  updateSubject,
   deleteSubject,
   updateStudentJoinStatus,
   deleteStudent,
@@ -58,7 +59,14 @@ export default function AdminView({
   const [subjectIcon, setSubjectIcon] = useState('📚');
   const [teacherName, setTeacherName] = useState('');
   const [teacherUser, setTeacherUser] = useState('');
-  const [teacherPass, setTeacherPass] = useState('123');
+  const [teacherPass, setTeacherPass] = useState('');
+
+  // تعديل بيانات الأستاذ والمادة (مباشرة داخل البطاقة)
+  const [editingSubjectId, setEditingSubjectId] = useState(null);
+  const [editSubName, setEditSubName] = useState('');
+  const [editSubTeacher, setEditSubTeacher] = useState('');
+  const [editSubUser, setEditSubUser] = useState('');
+  const [editSubPass, setEditSubPass] = useState('');
 
   const [studentSearch, setStudentSearch] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(null);
@@ -142,7 +150,30 @@ export default function AdminView({
     setSubjectName('');
     setTeacherName('');
     setTeacherUser('');
-    setTeacherPass('123');
+    setTeacherPass('');
+  };
+
+  const startEditSubject = (sub) => {
+    setEditingSubjectId(sub.id);
+    setEditSubName(sub.name || '');
+    setEditSubTeacher(sub.teacherName || '');
+    setEditSubUser(sub.teacherUsername || '');
+    setEditSubPass(sub.teacherPassword || '');
+  };
+
+  const handleSaveEditSubject = () => {
+    if (!editingSubjectId) return;
+    const res = updateSubject(editingSubjectId, {
+      name: editSubName,
+      teacherName: editSubTeacher,
+      teacherUsername: editSubUser,
+      teacherPassword: editSubPass,
+    });
+    if (res?.error) {
+      Alert.alert('تنبيه', res.error);
+      return;
+    }
+    setEditingSubjectId(null);
   };
 
   const executeConfirmDelete = () => {
@@ -563,61 +594,208 @@ export default function AdminView({
 
                 {stageSubjects.length > 0 && (
                   <View style={{ gap: 8 }}>
-                    {stageSubjects.map((sub) => (
-                      <View
-                        key={sub.id}
-                        style={[
-                          styles.teacherRow,
-                          {
-                            backgroundColor: C.bgCardAlt,
-                            borderColor: C.border,
-                          },
-                        ]}
-                      >
-                        <TouchableOpacity
-                          onPress={() =>
-                            setConfirmDelete({
-                              type: 'subject',
-                              id: sub.id,
-                              name: sub.teacherName,
-                              schoolName: getSchoolName(sub.schoolId),
-                            })
-                          }
+                    {stageSubjects.map((sub) => {
+                      const isEditing = editingSubjectId === sub.id;
+                      if (isEditing) {
+                        return (
+                          <View
+                            key={sub.id}
+                            style={[
+                              styles.teacherEditCard,
+                              {
+                                backgroundColor: C.bgCardAlt,
+                                borderColor: C.accentIndigo,
+                              },
+                            ]}
+                          >
+                            <View style={styles.formRow}>
+                              <TextInput
+                                value={editSubTeacher}
+                                onChangeText={setEditSubTeacher}
+                                placeholder="الأستاذ"
+                                placeholderTextColor={C.textMuted}
+                                textAlign="right"
+                                style={[
+                                  styles.inputBox,
+                                  {
+                                    flex: 1,
+                                    backgroundColor: C.bgInput,
+                                    borderColor: C.borderStrong,
+                                    color: C.text,
+                                    fontSize: sf(13, fontScale),
+                                  },
+                                ]}
+                              />
+                              <TextInput
+                                value={editSubName}
+                                onChangeText={setEditSubName}
+                                placeholder="المادة"
+                                placeholderTextColor={C.textMuted}
+                                textAlign="right"
+                                style={[
+                                  styles.inputBox,
+                                  {
+                                    flex: 1,
+                                    backgroundColor: C.bgInput,
+                                    borderColor: C.borderStrong,
+                                    color: C.text,
+                                    fontSize: sf(13, fontScale),
+                                  },
+                                ]}
+                              />
+                            </View>
+                            <View style={styles.formRow}>
+                              <TextInput
+                                value={editSubPass}
+                                onChangeText={setEditSubPass}
+                                placeholder="الرمز"
+                                placeholderTextColor={C.textMuted}
+                                autoCapitalize="none"
+                                textAlign="right"
+                                style={[
+                                  styles.inputBox,
+                                  {
+                                    flex: 1,
+                                    backgroundColor: C.bgInput,
+                                    borderColor: C.borderStrong,
+                                    color: C.text,
+                                    fontSize: sf(13, fontScale),
+                                  },
+                                ]}
+                              />
+                              <TextInput
+                                value={editSubUser}
+                                onChangeText={setEditSubUser}
+                                placeholder="اليوزر"
+                                placeholderTextColor={C.textMuted}
+                                autoCapitalize="none"
+                                textAlign="right"
+                                style={[
+                                  styles.inputBox,
+                                  {
+                                    flex: 1,
+                                    backgroundColor: C.bgInput,
+                                    borderColor: C.borderStrong,
+                                    color: C.text,
+                                    fontSize: sf(13, fontScale),
+                                  },
+                                ]}
+                              />
+                            </View>
+                            <View style={styles.formRow}>
+                              <TouchableOpacity
+                                onPress={() => setEditingSubjectId(null)}
+                                style={[
+                                  styles.actionSmallBtn,
+                                  { backgroundColor: C.bgCard },
+                                ]}
+                              >
+                                <Text
+                                  style={{
+                                    color: C.textSecondary,
+                                    fontSize: sf(12.5, fontScale),
+                                    fontWeight: '800',
+                                  }}
+                                >
+                                  إلغاء
+                                </Text>
+                              </TouchableOpacity>
+                              <TouchableOpacity
+                                onPress={handleSaveEditSubject}
+                                style={[
+                                  styles.actionSmallBtn,
+                                  { backgroundColor: C.accentIndigo },
+                                ]}
+                              >
+                                <Text
+                                  style={{
+                                    color: '#FFFFFF',
+                                    fontSize: sf(12.5, fontScale),
+                                    fontWeight: '800',
+                                  }}
+                                >
+                                  حفظ
+                                </Text>
+                              </TouchableOpacity>
+                            </View>
+                          </View>
+                        );
+                      }
+
+                      return (
+                        <View
+                          key={sub.id}
                           style={[
-                            styles.smallTrashBtn,
-                            { backgroundColor: C.badgeRoseBg },
+                            styles.teacherRow,
+                            {
+                              backgroundColor: C.bgCardAlt,
+                              borderColor: C.border,
+                            },
                           ]}
                         >
-                          <Ionicons
-                            name="trash-outline"
-                            size={15}
-                            color={C.accentRose}
-                          />
-                        </TouchableOpacity>
+                          <View style={styles.teacherActionGroup}>
+                            <TouchableOpacity
+                              onPress={() =>
+                                setConfirmDelete({
+                                  type: 'subject',
+                                  id: sub.id,
+                                  name: sub.teacherName,
+                                  schoolName: getSchoolName(sub.schoolId),
+                                })
+                              }
+                              style={[
+                                styles.smallTrashBtn,
+                                { backgroundColor: C.badgeRoseBg },
+                              ]}
+                            >
+                              <Ionicons
+                                name="trash-outline"
+                                size={15}
+                                color={C.accentRose}
+                              />
+                            </TouchableOpacity>
 
-                        <View style={{ flex: 1, alignItems: 'flex-end', gap: 2 }}>
-                          <Text
-                            style={{
-                              color: C.text,
-                              fontSize: sf(13.5, fontScale),
-                              fontWeight: '800',
-                            }}
+                            <TouchableOpacity
+                              onPress={() => startEditSubject(sub)}
+                              style={[
+                                styles.smallTrashBtn,
+                                { backgroundColor: C.badgeIndigoBg },
+                              ]}
+                            >
+                              <Ionicons
+                                name="create-outline"
+                                size={15}
+                                color={C.badgeIndigoText}
+                              />
+                            </TouchableOpacity>
+                          </View>
+
+                          <View
+                            style={{ flex: 1, alignItems: 'flex-end', gap: 2 }}
                           >
-                            {sub.name}
-                          </Text>
-                          <Text
-                            style={{
-                              color: C.textSecondary,
-                              fontSize: sf(12, fontScale),
-                              fontWeight: '600',
-                            }}
-                          >
-                            {sub.teacherName} • {sub.teacherUsername} /{' '}
-                            {sub.teacherPassword}
-                          </Text>
+                            <Text
+                              style={{
+                                color: C.text,
+                                fontSize: sf(13.5, fontScale),
+                                fontWeight: '800',
+                              }}
+                            >
+                              {sub.name}
+                            </Text>
+                            <Text
+                              style={{
+                                color: C.textSecondary,
+                                fontSize: sf(12, fontScale),
+                                fontWeight: '600',
+                              }}
+                            >
+                              {sub.teacherName} • {sub.teacherUsername} /{' '}
+                              {sub.teacherPassword}
+                            </Text>
+                          </View>
                         </View>
-                      </View>
-                    ))}
+                      );
+                    })}
                   </View>
                 )}
 
@@ -856,14 +1034,14 @@ export default function AdminView({
               >
                 <Ionicons
                   name="checkmark-circle"
-                  size={17}
+                  size={24}
                   color={C.accentEmerald}
                 />
                 <Text
                   style={{
-                    color: C.textSecondary,
-                    fontSize: sf(12.5, fontScale),
-                    fontWeight: '700',
+                    color: C.text,
+                    fontSize: sf(17, fontScale),
+                    fontWeight: '900',
                   }}
                 >
                   لا توجد طلبات
@@ -1439,6 +1617,17 @@ const styles = StyleSheet.create({
     borderRadius: 13,
     borderWidth: 1,
   },
+  teacherActionGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  teacherEditCard: {
+    borderWidth: 1.5,
+    borderRadius: 14,
+    padding: 11,
+    gap: 8,
+  },
   emojiPickBtn: {
     width: 34,
     height: 34,
@@ -1451,11 +1640,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 11,
-    paddingHorizontal: 14,
-    borderRadius: 14,
+    gap: 8,
+    paddingVertical: 18,
+    paddingHorizontal: 16,
+    borderRadius: 18,
     borderWidth: 1,
+    ...APPLE_SOFT_SHADOW,
   },
   studentCard: {
     borderWidth: 1,

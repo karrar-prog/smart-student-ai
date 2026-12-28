@@ -7,7 +7,6 @@ import {
   ScrollView,
   Image,
   Modal,
-  Alert,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
@@ -21,6 +20,7 @@ import { AvatarBadge } from './RareAvatars';
 import StudentSettingsModal from './StudentSettingsModal';
 import StudentLeaderboardTab from './StudentLeaderboardTab';
 import StudentChallengesTab from './StudentChallengesTab';
+import AppDialogModal from './AppDialogModal';
 import {
   COLOR_THEMES,
   getThemePalette,
@@ -28,6 +28,7 @@ import {
   DEFAULT_FONT_SCALE,
   APPLE_CARD_SHADOW,
   APPLE_SOFT_SHADOW,
+  useTabletLayout,
 } from '../theme';
 import {
   requestStudentJoinSchoolStage,
@@ -77,6 +78,7 @@ export default function StudentView({
   onApplyFontScale,
 }) {
   const C = getThemePalette(theme);
+  const { isTablet, contentMaxWidth } = useTabletLayout();
   const student = (dbState?.students || []).find((s) => s.id === studentId);
 
   const [activeTab, setActiveTab] = useState('review');
@@ -100,12 +102,18 @@ export default function StudentView({
   const [speakingMsgId, setSpeakingMsgId] = useState(null);
   const [loadingAudioMsgId, setLoadingAudioMsgId] = useState(null);
   const chatScrollRef = useRef(null);
+  const subjectsScrollRef = useRef(null);
+  const subjectsScrolledCountRef = useRef(-1);
 
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showMaterialModal, setShowMaterialModal] = useState(false);
   const [showInvitesModal, setShowInvitesModal] = useState(false);
   const [isPlayingTeacherAudio, setIsPlayingTeacherAudio] = useState(false);
   const [zoomImageUri, setZoomImageUri] = useState(null);
+  const [dialog, setDialog] = useState(null);
+
+  const closeDialog = () => setDialog(null);
+  const openDialog = (config) => setDialog({ visible: true, ...config });
 
   useEffect(() => {
     return () => {
@@ -146,6 +154,14 @@ export default function StudentView({
           s.stageId === student?.stageId
       ),
     [dbState?.students, student?.schoolId, student?.stageId]
+  );
+
+  const schoolStudents = useMemo(
+    () =>
+      (dbState?.students || []).filter(
+        (s) => s.status === 'approved' && s.schoolId === student?.schoolId
+      ),
+    [dbState?.students, student?.schoolId]
   );
 
   const pendingInvitations = useMemo(() => {
@@ -318,7 +334,14 @@ export default function StudentView({
   const handleStartChallengeFromChat = () => {
     if (!activeLesson || !student) return;
     if (!activeLesson.aiQuestions?.length) {
-      Alert.alert('تنبيه', 'هذا الدرس لا يحتوي على أسئلة للتحدي.');
+      openDialog({
+        title: 'لا توجد أسئلة للتحدي',
+        subtitle: 'هذا الدرس لا يحتوي على أسئلة للتحدي حالياً.',
+        icon: 'alert-circle-outline',
+        iconColor: C.accentAmber,
+        iconBg: C.badgeAmberBg,
+        buttons: [{ text: 'حسناً', variant: 'primary', onPress: closeDialog }],
+      });
       return;
     }
     const created = createChallengeRoom({
@@ -338,7 +361,14 @@ export default function StudentView({
       const f = new File(uri);
       await f.preview();
     } catch {
-      Alert.alert('ملف PDF', 'تعذر فتح معاينة ملف PDF على هذا الجهاز.');
+      openDialog({
+        title: 'ملف PDF',
+        subtitle: 'تعذر فتح معاينة ملف PDF على هذا الجهاز.',
+        icon: 'document-text-outline',
+        iconColor: C.accentRose,
+        iconBg: C.badgeRoseBg,
+        buttons: [{ text: 'حسناً', variant: 'primary', onPress: closeDialog }],
+      });
     }
   };
 
@@ -541,7 +571,16 @@ export default function StudentView({
             <TouchableOpacity
               onPress={() => {
                 if (!activeSchId || !activeStgId) {
-                  Alert.alert('تنبيه', 'يرجى اختيار المدرسة والصف.');
+                  openDialog({
+                    title: 'اختر المدرسة والصف',
+                    subtitle: 'يرجى اختيار المدرسة والصف قبل إرسال طلب الانضمام.',
+                    icon: 'school-outline',
+                    iconColor: C.accentAmber,
+                    iconBg: C.badgeAmberBg,
+                    buttons: [
+                      { text: 'حسناً', variant: 'primary', onPress: closeDialog },
+                    ],
+                  });
                   return;
                 }
                 requestStudentJoinSchoolStage(
@@ -569,6 +608,20 @@ export default function StudentView({
             </TouchableOpacity>
           </View>
         </ScrollView>
+
+        <AppDialogModal
+          visible={!!dialog?.visible}
+          onClose={closeDialog}
+          title={dialog?.title}
+          subtitle={dialog?.subtitle}
+          subtitleThin={dialog?.subtitleThin}
+          icon={dialog?.icon}
+          iconColor={dialog?.iconColor}
+          iconBg={dialog?.iconBg}
+          buttons={dialog?.buttons}
+          theme={theme}
+          fontScale={fontScale}
+        />
       </View>
     );
   }
@@ -657,24 +710,6 @@ export default function StudentView({
             </Text>
           </TouchableOpacity>
 
-          <TouchableOpacity
-            onPress={() => updateStudentJoinStatus(student.id, 'approved')}
-            style={[
-              styles.primaryBtn,
-              { backgroundColor: C.badgeEmeraldBg, width: '100%' },
-            ]}
-          >
-            <Text
-              style={{
-                color: C.badgeEmeraldText,
-                fontSize: sf(12.5, fontScale),
-                fontWeight: '800',
-              }}
-            >
-              قبول تجريبي فوري (للمعاينة)
-            </Text>
-          </TouchableOpacity>
-
           <TouchableOpacity onPress={onLogout} style={{ marginTop: 6 }}>
             <Text
               style={{
@@ -705,25 +740,26 @@ export default function StudentView({
       <View
         style={[
           styles.header,
+          isTablet && styles.headerTablet,
           { backgroundColor: C.headerBg, borderBottomColor: C.border },
         ]}
       >
         <TouchableOpacity
           onPress={() => setShowSettingsModal(true)}
-          style={styles.studentHeaderRight}
+          style={[styles.studentHeaderRight, isTablet && { gap: 13 }]}
           activeOpacity={0.8}
         >
           <AvatarBadge
             avatar={student.avatar}
-            size={42}
+            size={isTablet ? 50 : 42}
             bgColor={accentColor}
-            borderRadius={15}
+            borderRadius={isTablet ? 17 : 15}
           />
           <View style={{ flex: 1, alignItems: 'flex-end' }}>
             <Text
               style={{
                 color: C.text,
-                fontSize: sf(14.5, fontScale),
+                fontSize: sf(isTablet ? 17 : 14.5, fontScale),
                 fontWeight: '800',
               }}
               numberOfLines={1}
@@ -733,7 +769,7 @@ export default function StudentView({
             <Text
               style={{
                 color: C.textMuted,
-                fontSize: sf(11, fontScale),
+                fontSize: sf(isTablet ? 13 : 11, fontScale),
                 fontWeight: '600',
               }}
               numberOfLines={1}
@@ -743,14 +779,18 @@ export default function StudentView({
           </View>
         </TouchableOpacity>
 
-        <View style={styles.headerActions}>
+        <View style={[styles.headerActions, isTablet && { gap: 10 }]}>
           <View
-            style={[styles.pointsPill, { backgroundColor: C.badgeAmberBg }]}
+            style={[
+              styles.pointsPill,
+              isTablet && styles.pointsPillTablet,
+              { backgroundColor: C.badgeAmberBg },
+            ]}
           >
             <Text
               style={{
                 color: C.badgeAmberText,
-                fontSize: sf(12, fontScale),
+                fontSize: sf(isTablet ? 14 : 12, fontScale),
                 fontWeight: '800',
               }}
             >
@@ -760,11 +800,15 @@ export default function StudentView({
 
           <TouchableOpacity
             onPress={() => setShowInvitesModal(true)}
-            style={[styles.iconCircleBtn, { backgroundColor: C.bgCardAlt }]}
+            style={[
+              styles.iconCircleBtn,
+              isTablet && styles.iconCircleBtnTablet,
+              { backgroundColor: C.bgCardAlt },
+            ]}
           >
             <Ionicons
               name="notifications-outline"
-              size={18}
+              size={isTablet ? 21 : 18}
               color={pendingInvitations.length > 0 ? C.accentAmber : C.text}
             />
             {pendingInvitations.length > 0 && (
@@ -780,20 +824,32 @@ export default function StudentView({
 
           <TouchableOpacity
             onPress={onToggleTheme}
-            style={[styles.iconCircleBtn, { backgroundColor: C.bgCardAlt }]}
+            style={[
+              styles.iconCircleBtn,
+              isTablet && styles.iconCircleBtnTablet,
+              { backgroundColor: C.bgCardAlt },
+            ]}
           >
             <Ionicons
               name={C.isLight ? 'moon-outline' : 'sunny-outline'}
-              size={17}
+              size={isTablet ? 20 : 17}
               color={C.isLight ? C.accentIndigo : C.accentAmber}
             />
           </TouchableOpacity>
 
           <TouchableOpacity
             onPress={onLogout}
-            style={[styles.iconCircleBtn, { backgroundColor: C.badgeRoseBg }]}
+            style={[
+              styles.iconCircleBtn,
+              isTablet && styles.iconCircleBtnTablet,
+              { backgroundColor: C.badgeRoseBg },
+            ]}
           >
-            <Ionicons name="log-out-outline" size={17} color={C.accentRose} />
+            <Ionicons
+              name="log-out-outline"
+              size={isTablet ? 20 : 17}
+              color={C.accentRose}
+            />
           </TouchableOpacity>
         </View>
       </View>
@@ -807,14 +863,39 @@ export default function StudentView({
             keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
           >
             {/* شريط المواد الملون الهادئ + شريط الدرس */}
-            <View style={styles.controlsArea}>
+            <View
+              style={[
+                styles.controlsArea,
+                isTablet && {
+                  paddingTop: 14,
+                  paddingHorizontal: 24,
+                  maxWidth: contentMaxWidth,
+                  width: '100%',
+                  alignSelf: 'center',
+                },
+              ]}
+            >
               <ScrollView
+                ref={subjectsScrollRef}
                 horizontal
                 showsHorizontalScrollIndicator={false}
+                onLayout={() => {
+                  subjectsScrollRef.current?.scrollToEnd({ animated: false });
+                }}
+                onContentSizeChange={() => {
+                  if (subjectsScrolledCountRef.current !== stageSubjects.length) {
+                    subjectsScrolledCountRef.current = stageSubjects.length;
+                    subjectsScrollRef.current?.scrollToEnd({ animated: false });
+                  }
+                }}
                 contentContainerStyle={{
-                  gap: 7,
+                  minWidth: '100%',
+                  flexGrow: 1,
                   flexDirection: 'row-reverse',
-                  paddingBottom: 6,
+                  justifyContent: 'flex-start',
+                  alignItems: 'center',
+                  gap: isTablet ? 10 : 7,
+                  paddingBottom: isTablet ? 8 : 6,
                 }}
               >
                 <TouchableOpacity
@@ -824,6 +905,7 @@ export default function StudentView({
                   }}
                   style={[
                     styles.subjectPill,
+                    isTablet && styles.subjectPillTablet,
                     {
                       backgroundColor:
                         selectedSubjectFilter === 'all'
@@ -841,7 +923,7 @@ export default function StudentView({
                     style={{
                       color:
                         selectedSubjectFilter === 'all' ? '#FFFFFF' : C.text,
-                      fontSize: sf(12, fontScale),
+                      fontSize: sf(isTablet ? 14 : 12, fontScale),
                       fontWeight: '800',
                     }}
                   >
@@ -865,6 +947,7 @@ export default function StudentView({
                       }}
                       style={[
                         styles.subjectPill,
+                        isTablet && styles.subjectPillTablet,
                         {
                           backgroundColor: active ? pillColor : C.bgCard,
                           borderColor: active ? pillColor : C.border,
@@ -875,7 +958,7 @@ export default function StudentView({
                       <Text
                         style={{
                           color: active ? '#FFFFFF' : C.text,
-                          fontSize: sf(12, fontScale),
+                          fontSize: sf(isTablet ? 14 : 12, fontScale),
                           fontWeight: '700',
                         }}
                       >
@@ -886,62 +969,42 @@ export default function StudentView({
                 })}
               </ScrollView>
 
-              {/* شريط اختيار الدرس + عرض المادة + إعادة المحادثة */}
-              <View style={styles.lessonBarRow}>
+              {/* شريط اختيار الدرس + إعادة المحادثة */}
+              <View style={[styles.lessonBarRow, isTablet && { gap: 10, marginTop: 8, marginBottom: 10 }]}>
                 <TouchableOpacity
                   onPress={handleResetChat}
                   style={[
                     styles.lessonUtilBtn,
+                    isTablet && styles.lessonUtilBtnTablet,
                     { backgroundColor: C.bgCard, borderColor: C.border },
                     APPLE_SOFT_SHADOW,
                   ]}
                 >
-                  <Ionicons name="refresh" size={17} color={C.textSecondary} />
+                  <Ionicons
+                    name="refresh"
+                    size={isTablet ? 20 : 17}
+                    color={C.textSecondary}
+                  />
                 </TouchableOpacity>
-
-                {!!activeLesson && (
-                  <TouchableOpacity
-                    onPress={() => setShowMaterialModal(true)}
-                    style={[
-                      styles.materialBtn,
-                      { backgroundColor: C.badgeSkyBg },
-                    ]}
-                    activeOpacity={0.8}
-                  >
-                    <Ionicons
-                      name="document-text-outline"
-                      size={15}
-                      color={C.badgeSkyText}
-                    />
-                    <Text
-                      style={{
-                        color: C.badgeSkyText,
-                        fontSize: sf(11.5, fontScale),
-                        fontWeight: '800',
-                      }}
-                    >
-                      اعرض المادة
-                    </Text>
-                  </TouchableOpacity>
-                )}
 
                 <TouchableOpacity
                   onPress={() => setShowLessonPickerModal(true)}
                   style={[
                     styles.lessonSelectBtn,
+                    isTablet && styles.lessonSelectBtnTablet,
                     { backgroundColor: C.bgCard, borderColor: C.border },
                     APPLE_SOFT_SHADOW,
                   ]}
                 >
                   <Ionicons
                     name="chevron-down"
-                    size={16}
+                    size={isTablet ? 19 : 16}
                     color={C.textMuted}
                   />
                   <Text
                     style={{
                       color: C.text,
-                      fontSize: sf(13, fontScale),
+                      fontSize: sf(isTablet ? 15 : 13, fontScale),
                       fontWeight: '700',
                       flex: 1,
                       textAlign: 'right',
@@ -952,7 +1015,7 @@ export default function StudentView({
                   </Text>
                   <Ionicons
                     name="book-outline"
-                    size={15}
+                    size={isTablet ? 19 : 15}
                     color={C.accentIndigo}
                   />
                 </TouchableOpacity>
@@ -963,7 +1026,15 @@ export default function StudentView({
             <ScrollView
               ref={chatScrollRef}
               style={{ flex: 1 }}
-              contentContainerStyle={styles.chatScrollContent}
+              contentContainerStyle={[
+                styles.chatScrollContent,
+                isTablet && {
+                  paddingHorizontal: 24,
+                  maxWidth: contentMaxWidth,
+                  width: '100%',
+                  alignSelf: 'center',
+                },
+              ]}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
             >
@@ -972,16 +1043,17 @@ export default function StudentView({
                   <View
                     style={[
                       styles.welcomeIconBox,
+                      isTablet && styles.welcomeIconBoxTablet,
                       { backgroundColor: C.bgCard, borderColor: C.border },
                       APPLE_CARD_SHADOW,
                     ]}
                   >
-                    <SmartBookIcon size={46} />
+                    <SmartBookIcon size={isTablet ? 56 : 46} />
                   </View>
                   <Text
                     style={{
                       color: C.text,
-                      fontSize: sf(15.5, fontScale),
+                      fontSize: sf(isTablet ? 18 : 15.5, fontScale),
                       fontWeight: '800',
                       textAlign: 'center',
                     }}
@@ -990,143 +1062,139 @@ export default function StudentView({
                   </Text>
                 </View>
               ) : currentMessages.length === 0 ? (
-                /* شاشة الترحيب النظيفة بتصميم Apple Minimalism + لمسات لونية مبهجة للأطفال */
-                <View style={styles.welcomeWrap}>
+                /* شاشة الترحيب النظيفة بتصميم Apple Minimalism + توازن مريح للآيباد */
+                <View
+                  style={[
+                    styles.welcomeWrap,
+                    isTablet && { gap: 14, paddingVertical: 12 },
+                  ]}
+                >
                   <View
                     style={[
                       styles.welcomeIconBox,
+                      isTablet && styles.welcomeIconBoxTablet,
                       { backgroundColor: C.bgCard, borderColor: C.border },
                       APPLE_CARD_SHADOW,
                     ]}
                   >
-                    <SmartBookIcon size={44} />
+                    <SmartBookIcon size={isTablet ? 54 : 44} />
                   </View>
                   <Text
                     style={{
                       color: C.text,
-                      fontSize: sf(18, fontScale),
+                      fontSize: sf(isTablet ? 24 : 18, fontScale),
                       fontWeight: '900',
                       textAlign: 'center',
                     }}
                   >
                     أهلاً يا {student.name.split(' ')[0]}!
                   </Text>
-                  <Text
-                    style={{
-                      color: C.textMuted,
-                      fontSize: sf(13, fontScale),
-                      textAlign: 'center',
-                      lineHeight: sf(20, fontScale),
-                      paddingHorizontal: 14,
-                    }}
-                  >
-                    جاهز نراجع درس «{activeLesson.title}» معاً؟ اختر ما تريد أن نبدأ به:
-                  </Text>
 
-                  <View style={styles.startersWrap}>
+                  <View
+                    style={[
+                      styles.startersWrap,
+                      isTablet && styles.startersWrapTablet,
+                    ]}
+                  >
                     {[
-                      {
-                        label: 'اشرح لي الدرس ببساطة',
-                        prompt: 'اشرح لي الدرس بأسلوب بسيط وواضح',
-                        icon: 'sparkles',
-                        bg: C.badgeIndigoBg,
-                        fg: C.badgeIndigoText,
-                      },
-                      {
-                        label: 'لخّص أهم نقاط الامتحان',
-                        prompt: 'لخص لي أهم نقاط الدرس المرشحة للامتحان',
-                        icon: 'star',
-                        bg: C.badgeAmberBg,
-                        fg: C.badgeAmberText,
-                      },
-                      {
-                        label: 'أعطني مثالاً سهلاً للفهم',
-                        prompt: 'أعطني مثالاً سهلاً وعملياً لتثبيت الفكرة',
-                        icon: 'bulb',
-                        bg: C.badgeEmeraldBg,
-                        fg: C.badgeEmeraldText,
-                      },
-                      {
-                        label: 'اختبرني بسؤال سريع',
-                        prompt: 'اسألني سؤالاً تدريبياً من الدرس',
-                        icon: 'help-circle',
-                        bg: C.badgePinkBg,
-                        fg: C.badgePinkText,
-                      },
-                    ].map((btn, i) => (
-                      <TouchableOpacity
-                        key={i}
-                        onPress={() => handleSendChat(btn.prompt)}
-                        activeOpacity={0.82}
+                      [
+                        {
+                          emoji: '✨',
+                          label: 'لخّص الدرس',
+                          prompt: '✨ لخص الدرس',
+                        },
+                        {
+                          emoji: '💡',
+                          label: 'مثال مبسط',
+                          prompt: '💡 مثال مبسط',
+                        },
+                      ],
+                      [
+                        {
+                          emoji: '📌',
+                          label: 'أهم النقاط',
+                          prompt: '📌 أهم النقاط',
+                        },
+                        {
+                          emoji: '❓',
+                          label: 'اختبرني بسؤال',
+                          prompt: '❓ اختبرني بسؤال',
+                        },
+                      ],
+                    ].map((row, rowIdx) => (
+                      <View
+                        key={rowIdx}
                         style={[
-                          styles.starterCard,
-                          { backgroundColor: C.bgCard, borderColor: C.border },
-                          APPLE_SOFT_SHADOW,
+                          styles.startersRow,
+                          isTablet && { gap: 13 },
                         ]}
                       >
-                        <Ionicons
-                          name="chevron-back"
-                          size={16}
-                          color={C.textMuted}
-                        />
-                        <Text
-                          style={{
-                            flex: 1,
-                            color: C.text,
-                            fontSize: sf(13.5, fontScale),
-                            fontWeight: '700',
-                            textAlign: 'right',
-                          }}
-                        >
-                          {btn.label}
-                        </Text>
-                        <View
-                          style={[
-                            styles.starterIconCircle,
-                            { backgroundColor: btn.bg },
-                          ]}
-                        >
-                          <Ionicons name={btn.icon} size={16} color={btn.fg} />
-                        </View>
-                      </TouchableOpacity>
+                        {row.map((btn, colIdx) => (
+                          <TouchableOpacity
+                            key={colIdx}
+                            onPress={() => handleSendChat(btn.prompt)}
+                            activeOpacity={0.82}
+                            style={[
+                              styles.starterGridCard,
+                              isTablet && styles.starterGridCardTablet,
+                              {
+                                backgroundColor: C.bgCard,
+                                borderColor: C.border,
+                              },
+                              APPLE_SOFT_SHADOW,
+                            ]}
+                          >
+                            <Text
+                              style={{
+                                fontSize: sf(isTablet ? 22 : 16, fontScale),
+                              }}
+                            >
+                              {btn.emoji}
+                            </Text>
+                            <Text
+                              style={{
+                                color: C.text,
+                                fontSize: sf(isTablet ? 16.5 : 13, fontScale),
+                                fontWeight: '700',
+                                textAlign: 'right',
+                                flexShrink: 1,
+                              }}
+                              numberOfLines={1}
+                            >
+                              {btn.label}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
                     ))}
 
                     <TouchableOpacity
                       onPress={() => setShowMaterialModal(true)}
                       activeOpacity={0.82}
                       style={[
-                        styles.starterCard,
-                        { backgroundColor: C.badgeSkyBg, borderColor: 'transparent' },
+                        styles.starterFullCard,
+                        isTablet && styles.starterFullCardTablet,
+                        { backgroundColor: C.bgCard, borderColor: C.border },
+                        APPLE_SOFT_SHADOW,
                       ]}
                     >
-                      <Ionicons
-                        name="chevron-back"
-                        size={16}
-                        color={C.badgeSkyText}
-                      />
                       <Text
                         style={{
-                          flex: 1,
-                          color: C.badgeSkyText,
-                          fontSize: sf(13.5, fontScale),
-                          fontWeight: '800',
-                          textAlign: 'right',
+                          fontSize: sf(isTablet ? 21 : 16, fontScale),
                         }}
                       >
-                        اعرض المادة الأصلية وملخص الدرس
+                        📄
                       </Text>
-                      <View
-                        style={[
-                          styles.starterIconCircle,
-                          { backgroundColor: C.bgCard },
-                        ]}
+                      <Text
+                        style={{
+                          color: C.text,
+                          fontSize: sf(isTablet ? 16.5 : 13, fontScale),
+                          fontWeight: '700',
+                          textAlign: 'center',
+                        }}
                       >
-                        <Ionicons
-                          name="document-text"
-                          size={16}
-                          color={C.accentSky}
-                        />
-                      </View>
+                        اعرض المادة
+                      </Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -1330,54 +1398,80 @@ export default function StudentView({
               )}
             </ScrollView>
 
-            {/* خانة الإدخال النظيفة بتصميم Apple Pill (بدون الأزرار الثلاثة الملغاة) */}
+            {/* خانة الإدخال النظيفة بتصميم Apple Pill */}
             <View
               style={[
-                styles.chatInputBar,
+                styles.chatInputOuter,
+                isTablet && { paddingHorizontal: 24, paddingVertical: 13 },
                 { backgroundColor: C.headerBg, borderTopColor: C.border },
               ]}
             >
-              <TouchableOpacity
-                onPress={() => handleSendChat()}
-                disabled={!chatInput.trim() || isAiTyping || !activeLesson}
+              <View
                 style={[
-                  styles.sendCircleBtn,
-                  {
-                    backgroundColor:
-                      !chatInput.trim() || isAiTyping || !activeLesson
-                        ? C.bgMuted
-                        : C.accentSky,
+                  styles.chatInputBarInner,
+                  isTablet && {
+                    maxWidth: contentMaxWidth,
+                    width: '100%',
+                    alignSelf: 'center',
+                    gap: 12,
                   },
                 ]}
               >
-                <Ionicons
-                  name="arrow-up"
-                  size={20}
-                  color={
-                    !chatInput.trim() || isAiTyping || !activeLesson
-                      ? C.textMuted
-                      : '#FFFFFF'
-                  }
-                />
-              </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => handleSendChat()}
+                  disabled={!chatInput.trim() || isAiTyping || !activeLesson}
+                  style={[
+                    styles.sendCircleBtn,
+                    isTablet && styles.sendCircleBtnTablet,
+                    {
+                      backgroundColor:
+                        !chatInput.trim() || isAiTyping || !activeLesson
+                          ? C.bgMuted
+                          : C.accentSky,
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name="arrow-up"
+                    size={isTablet ? 23 : 20}
+                    color={
+                      !chatInput.trim() || isAiTyping || !activeLesson
+                        ? C.textMuted
+                        : '#FFFFFF'
+                    }
+                  />
+                </TouchableOpacity>
 
-              <TextInput
-                value={chatInput}
-                onChangeText={setChatInput}
-                placeholder="اسأل المساعد الذكي..."
-                placeholderTextColor={C.textMuted}
-                textAlign="right"
-                multiline
-                style={[
-                  styles.chatInput,
-                  {
-                    backgroundColor: C.bgInput,
-                    borderColor: C.border,
-                    color: C.text,
-                    fontSize: sf(14, fontScale),
-                  },
-                ]}
-              />
+                <View
+                  style={[
+                    styles.chatInputPill,
+                    isTablet && styles.chatInputPillTablet,
+                    {
+                      backgroundColor: C.bgInput,
+                      borderColor: C.border,
+                    },
+                  ]}
+                >
+                  <TextInput
+                    value={chatInput}
+                    onChangeText={setChatInput}
+                    placeholder="اسأل المساعد الذكي..."
+                    placeholderTextColor={C.textMuted}
+                    textAlign="right"
+                    multiline
+                    style={[
+                      styles.chatInput,
+                      {
+                        color: C.text,
+                        fontSize: sf(isTablet ? 16 : 14, fontScale),
+                      },
+                    ]}
+                  />
+                  <View style={styles.chatInputLogoWrap}>
+                    <SmartBookIcon size={isTablet ? 26 : 22} />
+                  </View>
+                </View>
+              </View>
             </View>
           </KeyboardAvoidingView>
         )}
@@ -1388,6 +1482,7 @@ export default function StudentView({
             dbState={dbState}
             lessons={stageLessons}
             classmates={classmates}
+            schoolStudents={schoolStudents}
             activeRoomId={activeRoomId}
             setActiveRoomId={setActiveRoomId}
             initialSubTab={challengesSubTab}
@@ -1411,64 +1506,78 @@ export default function StudentView({
       {/* شريط التنقل السفلي الرشيق بتصميم Apple Tab Bar */}
       <View
         style={[
-          styles.bottomBar,
+          styles.bottomBarOuter,
+          isTablet && { paddingHorizontal: 24, paddingVertical: 10 },
           { backgroundColor: C.tabBarBg, borderTopColor: C.border },
         ]}
       >
-        {[
-          {
-            id: 'leaderboard',
-            label: 'المتصدرون',
-            icon: 'trophy-outline',
-            activeIcon: 'trophy',
-            color: C.accentAmber,
-            softBg: C.badgeAmberBg,
-          },
-          {
-            id: 'challenges',
-            label: 'تحديات',
-            icon: 'flash-outline',
-            activeIcon: 'flash',
-            color: C.accentRose,
-            softBg: C.badgeRoseBg,
-          },
-          {
-            id: 'review',
-            label: 'المراجعة',
-            icon: 'book-outline',
-            activeIcon: 'book',
-            color: C.accentSky,
-            softBg: C.badgeSkyBg,
-          },
-        ].map((tab) => {
-          const active = activeTab === tab.id;
-          return (
-            <TouchableOpacity
-              key={tab.id}
-              onPress={() => setActiveTab(tab.id)}
-              activeOpacity={0.82}
-              style={[
-                styles.bottomTab,
-                active && { backgroundColor: tab.softBg },
-              ]}
-            >
-              <Ionicons
-                name={active ? tab.activeIcon : tab.icon}
-                size={21}
-                color={active ? tab.color : C.textMuted}
-              />
-              <Text
-                style={{
-                  color: active ? tab.color : C.textMuted,
-                  fontSize: sf(11.5, fontScale),
-                  fontWeight: active ? '800' : '600',
-                }}
+        <View
+          style={[
+            styles.bottomBarInner,
+            isTablet && {
+              maxWidth: contentMaxWidth,
+              width: '100%',
+              alignSelf: 'center',
+              gap: 12,
+            },
+          ]}
+        >
+          {[
+            {
+              id: 'leaderboard',
+              label: 'المتصدرون',
+              icon: 'trophy-outline',
+              activeIcon: 'trophy',
+              color: C.accentAmber,
+              softBg: C.badgeAmberBg,
+            },
+            {
+              id: 'challenges',
+              label: 'تحديات',
+              icon: 'flash-outline',
+              activeIcon: 'flash',
+              color: C.accentRose,
+              softBg: C.badgeRoseBg,
+            },
+            {
+              id: 'review',
+              label: 'المراجعة',
+              icon: 'book-outline',
+              activeIcon: 'book',
+              color: C.accentSky,
+              softBg: C.badgeSkyBg,
+            },
+          ].map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <TouchableOpacity
+                key={tab.id}
+                onPress={() => setActiveTab(tab.id)}
+                activeOpacity={0.82}
+                style={[
+                  styles.bottomTab,
+                  isTablet && styles.bottomTabTablet,
+                  active && { backgroundColor: tab.softBg },
+                ]}
               >
-                {tab.label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
+                <Ionicons
+                  name={active ? tab.activeIcon : tab.icon}
+                  size={isTablet ? 24 : 21}
+                  color={active ? tab.color : C.textMuted}
+                />
+                <Text
+                  style={{
+                    color: active ? tab.color : C.textMuted,
+                    fontSize: sf(isTablet ? 13.5 : 11.5, fontScale),
+                    fontWeight: active ? '800' : '600',
+                  }}
+                >
+                  {tab.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
       </View>
 
       {/* نافذة اختيار الدرس */}
@@ -2324,6 +2433,20 @@ export default function StudentView({
           </TouchableOpacity>
         </TouchableOpacity>
       </Modal>
+
+      <AppDialogModal
+        visible={!!dialog?.visible}
+        onClose={closeDialog}
+        title={dialog?.title}
+        subtitle={dialog?.subtitle}
+        subtitleThin={dialog?.subtitleThin}
+        icon={dialog?.icon}
+        iconColor={dialog?.iconColor}
+        iconBg={dialog?.iconBg}
+        buttons={dialog?.buttons}
+        theme={theme}
+        fontScale={fontScale}
+      />
     </View>
   );
 }
@@ -2344,6 +2467,11 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     gap: 8,
   },
+  headerTablet: {
+    paddingHorizontal: 24,
+    paddingVertical: 14,
+    gap: 12,
+  },
   studentHeaderRight: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
@@ -2360,6 +2488,10 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 999,
   },
+  pointsPillTablet: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
   iconCircleBtn: {
     width: 35,
     height: 35,
@@ -2367,6 +2499,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
+  },
+  iconCircleBtnTablet: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
   },
   bellBadge: {
     position: 'absolute',
@@ -2390,6 +2527,10 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
   },
+  subjectPillTablet: {
+    paddingHorizontal: 20,
+    paddingVertical: 11,
+  },
   lessonBarRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2405,13 +2546,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  materialBtn: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 12,
-    height: 40,
-    borderRadius: 14,
+  lessonUtilBtnTablet: {
+    width: 50,
+    height: 50,
+    borderRadius: 16,
   },
   lessonSelectBtn: {
     flex: 1,
@@ -2422,6 +2560,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: 14,
     borderWidth: 1,
+  },
+  lessonSelectBtnTablet: {
+    height: 50,
+    paddingHorizontal: 16,
+    borderRadius: 16,
+    gap: 10,
   },
   chatScrollContent: {
     flexGrow: 1,
@@ -2444,26 +2588,59 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  welcomeIconBoxTablet: {
+    width: 96,
+    height: 96,
+    borderRadius: 28,
+  },
   startersWrap: {
     width: '100%',
-    gap: 9,
+    gap: 8,
     marginTop: 8,
   },
-  starterCard: {
-    flexDirection: 'row',
+  startersWrapTablet: {
+    maxWidth: 740,
+    alignSelf: 'center',
+    gap: 13,
+    marginTop: 14,
+  },
+  startersRow: {
+    width: '100%',
+    flexDirection: 'row-reverse',
+    gap: 8,
+  },
+  starterGridCard: {
+    flex: 1,
+    flexDirection: 'row-reverse',
     alignItems: 'center',
-    gap: 11,
+    gap: 8,
     borderWidth: 1,
-    borderRadius: 18,
-    paddingHorizontal: 14,
+    borderRadius: 16,
+    paddingHorizontal: 12,
     paddingVertical: 12,
   },
-  starterIconCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 12,
+  starterGridCardTablet: {
+    borderRadius: 20,
+    paddingHorizontal: 22,
+    paddingVertical: 22,
+    gap: 12,
+  },
+  starterFullCard: {
+    width: '100%',
+    flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+  },
+  starterFullCardTablet: {
+    borderRadius: 20,
+    paddingHorizontal: 22,
+    paddingVertical: 20,
+    gap: 12,
   },
   userBubbleWrap: {
     alignItems: 'flex-start',
@@ -2518,21 +2695,44 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
   },
-  chatInputBar: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 9,
+  chatInputOuter: {
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderTopWidth: 1,
   },
-  chatInput: {
+  chatInputBarInner: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 9,
+  },
+  chatInputPill: {
     flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
     borderWidth: 1,
     borderRadius: 22,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    maxHeight: 110,
+    paddingLeft: 14,
+    paddingRight: 11,
+    paddingVertical: 3,
+    minHeight: 44,
+  },
+  chatInputPillTablet: {
+    borderRadius: 27,
+    paddingLeft: 18,
+    paddingRight: 15,
+    paddingVertical: 5,
+    minHeight: 54,
+    gap: 10,
+  },
+  chatInputLogoWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chatInput: {
+    flex: 1,
+    paddingVertical: 7,
+    maxHeight: 104,
     fontWeight: '600',
   },
   sendCircleBtn: {
@@ -2542,11 +2742,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  bottomBar: {
-    flexDirection: 'row',
+  sendCircleBtnTablet: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+  },
+  bottomBarOuter: {
     borderTopWidth: 1,
     paddingHorizontal: 12,
     paddingVertical: 8,
+  },
+  bottomBarInner: {
+    flexDirection: 'row',
     gap: 8,
   },
   bottomTab: {
@@ -2556,6 +2763,11 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: 16,
     gap: 3,
+  },
+  bottomTabTablet: {
+    paddingVertical: 11,
+    borderRadius: 18,
+    gap: 4,
   },
   card: {
     borderRadius: 22,

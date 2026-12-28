@@ -837,6 +837,40 @@ export function addSubject({
   return newSubject;
 }
 
+export function updateSubject(
+  subjectId,
+  { name, teacherName, teacherUsername, teacherPassword }
+) {
+  const state = getDatabaseState();
+  const cleanName = (name || '').trim();
+  const cleanUser = (teacherUsername || '').trim();
+  const cleanPass = (teacherPassword || '').trim();
+  if (!cleanName || !cleanUser || !cleanPass) {
+    return { error: 'يرجى إدخال المادة واليوزر والرمز.' };
+  }
+  const cleanTeacher = (teacherName || 'أستاذ المادة').trim();
+  const updatedSubjects = state.subjects.map((sub) =>
+    sub.id === subjectId
+      ? {
+          ...sub,
+          name: cleanName,
+          teacherName: cleanTeacher,
+          teacherUsername: cleanUser,
+          teacherPassword: cleanPass,
+        }
+      : sub
+  );
+  const updatedLessons = (state.lessons || []).map((les) =>
+    les.subjectId === subjectId ? { ...les, subjectName: cleanName } : les
+  );
+  saveDatabaseState({
+    ...state,
+    subjects: updatedSubjects,
+    lessons: updatedLessons,
+  });
+  return { ok: true };
+}
+
 export function deleteSubject(subjectId) {
   const state = getDatabaseState();
   saveDatabaseState({
