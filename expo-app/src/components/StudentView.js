@@ -10,6 +10,7 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  Vibration,
   StyleSheet,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -108,6 +109,8 @@ export default function StudentView({
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showMaterialModal, setShowMaterialModal] = useState(false);
   const [showInvitesModal, setShowInvitesModal] = useState(false);
+  const [dismissedInviteIds, setDismissedInviteIds] = useState([]);
+  const seenInviteIdsRef = useRef(new Set());
   const [isPlayingTeacherAudio, setIsPlayingTeacherAudio] = useState(false);
   const [zoomImageUri, setZoomImageUri] = useState(null);
   const [dialog, setDialog] = useState(null);
@@ -175,6 +178,32 @@ export default function StudentView({
         )
     );
   }, [dbState?.rooms, student?.id]);
+
+  // إشعار فوري مرئي واهتزاز لطيف عند وصول دعوة مسابقة جديدة من زميل في نفس المرحلة
+  const liveInviteRoom = useMemo(() => {
+    return (
+      pendingInvitations.find(
+        (r) => r.id !== activeRoomId && !dismissedInviteIds.includes(r.id)
+      ) || null
+    );
+  }, [pendingInvitations, activeRoomId, dismissedInviteIds]);
+
+  useEffect(() => {
+    let hasBrandNew = false;
+    pendingInvitations.forEach((r) => {
+      if (!seenInviteIdsRef.current.has(r.id)) {
+        seenInviteIdsRef.current.add(r.id);
+        hasBrandNew = true;
+      }
+    });
+    if (hasBrandNew) {
+      try {
+        Vibration.vibrate(180);
+      } catch {
+        // ignore
+      }
+    }
+  }, [pendingInvitations]);
 
   const filteredLessonsForSubject = useMemo(() => {
     if (selectedSubjectFilter === 'all') return stageLessons;
@@ -856,6 +885,108 @@ export default function StudentView({
 
       {/* محتوى التبويب النشط */}
       <View style={{ flex: 1 }}>
+        {/* إشعار فوري يظهر أمام الطالب فور وصول دعوة مسابقة من زميله */}
+        {liveInviteRoom && (
+          <View
+            style={[
+              styles.liveInviteBanner,
+              isTablet && {
+                maxWidth: contentMaxWidth,
+                width: '92%',
+                alignSelf: 'center',
+              },
+              {
+                backgroundColor: C.bgCard,
+                borderColor: C.accentIndigo,
+              },
+              APPLE_CARD_SHADOW,
+            ]}
+          >
+            <View style={styles.liveInviteActions}>
+              <TouchableOpacity
+                onPress={() => {
+                  declineChallengeInvitation(liveInviteRoom.id, student.id);
+                  setDismissedInviteIds((prev) => [...prev, liveInviteRoom.id]);
+                }}
+                style={[
+                  styles.liveInviteBtn,
+                  { backgroundColor: C.badgeRoseBg },
+                ]}
+              >
+                <Text
+                  style={{
+                    color: C.badgeRoseText,
+                    fontSize: sf(12, fontScale),
+                    fontWeight: '800',
+                  }}
+                >
+                  رفض
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => {
+                  acceptChallengeInvitation(liveInviteRoom.id, student.id);
+                  setDismissedInviteIds((prev) => [...prev, liveInviteRoom.id]);
+                  setActiveRoomId(liveInviteRoom.id);
+                  setChallengesSubTab('friends');
+                  setActiveTab('challenges');
+                }}
+                style={[
+                  styles.liveInviteBtn,
+                  { backgroundColor: C.accentEmerald },
+                ]}
+              >
+                <Text
+                  style={{
+                    color: '#FFFFFF',
+                    fontSize: sf(12, fontScale),
+                    fontWeight: '900',
+                  }}
+                >
+                  قبول الدعوة
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.liveInviteInfo}>
+              <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                <Text
+                  style={{
+                    color: C.text,
+                    fontSize: sf(13, fontScale),
+                    fontWeight: '900',
+                  }}
+                  numberOfLines={1}
+                >
+                  ⚔️ دعوة مسابقة من {liveInviteRoom.hostName}
+                </Text>
+                <Text
+                  style={{
+                    color: C.textMuted,
+                    fontSize: sf(11.5, fontScale),
+                    fontWeight: '600',
+                  }}
+                  numberOfLines={1}
+                >
+                  {liveInviteRoom.lessonTitle}
+                </Text>
+              </View>
+              <View
+                style={[
+                  styles.liveInviteIconBox,
+                  { backgroundColor: C.badgeIndigoBg },
+                ]}
+              >
+                <Ionicons
+                  name="notifications"
+                  size={18}
+                  color={C.accentIndigo}
+                />
+              </View>
+            </View>
+          </View>
+        )}
+
         {activeTab === 'review' && (
           <KeyboardAvoidingView
             style={{ flex: 1 }}
@@ -2931,6 +3062,43 @@ const styles = StyleSheet.create({
     height: 42,
     borderRadius: 21,
     backgroundColor: 'rgba(255,255,255,0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  liveInviteBanner: {
+    marginHorizontal: 14,
+    marginTop: 10,
+    borderRadius: 18,
+    borderWidth: 1.5,
+    padding: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  liveInviteActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  liveInviteBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  liveInviteInfo: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 9,
+  },
+  liveInviteIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },

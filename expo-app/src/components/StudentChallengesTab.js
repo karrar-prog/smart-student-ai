@@ -736,16 +736,21 @@ export default function StudentChallengesTab({
                   <TouchableOpacity
                     onPress={handleStartRoom}
                     style={[
-                      styles.startBtn,
+                      styles.startChallengeBtn,
+                      isTablet && styles.startChallengeBtnTablet,
                       { backgroundColor: C.accentEmerald },
                     ]}
                     activeOpacity={0.85}
                   >
-                    <Ionicons name="play" size={18} color="#ffffff" />
+                    <Ionicons
+                      name="play"
+                      size={isTablet ? 24 : 21}
+                      color="#ffffff"
+                    />
                     <Text
                       style={{
                         color: '#ffffff',
-                        fontSize: sf(14.5, fontScale),
+                        fontSize: sf(isTablet ? 19 : 16.5, fontScale),
                         fontWeight: '900',
                       }}
                     >
@@ -1800,6 +1805,21 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 13,
     borderRadius: 15,
+  },
+  startChallengeBtn: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    minHeight: 72,
+    paddingVertical: 22,
+    borderRadius: 6,
+    width: '100%',
+  },
+  startChallengeBtnTablet: {
+    minHeight: 86,
+    paddingVertical: 26,
+    borderRadius: 6,
   },
   liveTopBar: {
     flexDirection: 'row',
