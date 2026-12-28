@@ -42,6 +42,7 @@ import {
   updateStudentVoiceGender,
   updateStudentVoiceQuality,
   purchaseRareAvatar,
+  deleteStudent,
   addPointsToStudent,
   createChallengeRoom,
   inviteStudentToChallengeRoom,
@@ -2216,6 +2217,27 @@ export default function StudentView({
                   placeholder="اكتب كلمة السر الجديدة"
                   className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-xl px-3.5 py-2 text-xs text-white outline-none"
                 />
+              </div>
+
+              {/* حذف الحساب نهائياً (متطلب متجر Apple 5.1.1(v) و Google Play) */}
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        'هل أنت متأكد من حذف حسابك وجميع نقاطك وبياناتك نهائياً؟ لا يمكن التراجع عن هذا الإجراء.'
+                      )
+                    ) {
+                      deleteStudent(student.id);
+                      setIsProfileModalOpen(false);
+                      onLogout();
+                    }
+                  }}
+                  className="w-full py-2.5 px-3 rounded-xl bg-rose-950/70 hover:bg-rose-900/80 border border-rose-500/40 text-rose-300 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition"
+                >
+                  <span>🗑️ حذف الحساب نهائياً</span>
+                </button>
               </div>
 
               <button

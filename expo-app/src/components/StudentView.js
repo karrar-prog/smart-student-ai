@@ -35,6 +35,7 @@ import {
   acceptChallengeInvitation,
   declineChallengeInvitation,
   createChallengeRoom,
+  deleteStudent,
 } from '../services/dbService';
 import {
   askSmartTutor,
@@ -2290,6 +2291,10 @@ export default function StudentView({
         theme={theme}
         currentFontScale={fontScale}
         onApplyFontScale={onApplyFontScale}
+        onDeleteAccount={() => {
+          if (student?.id) deleteStudent(student.id);
+          onLogout?.();
+        }}
       />
 
       {/* عارض الصور بملء الشاشة */}

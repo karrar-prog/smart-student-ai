@@ -44,6 +44,7 @@ export default function StudentSettingsModal({
   theme = 'light',
   currentFontScale = DEFAULT_FONT_SCALE,
   onApplyFontScale,
+  onDeleteAccount,
 }) {
   const C = getThemePalette(theme);
 
@@ -707,6 +708,44 @@ export default function StudentSettingsModal({
                 ]}
               />
             </View>
+
+            {/* حذف الحساب نهائياً (متطلب متجر Apple 5.1.1(v) و Google Play) */}
+            {onDeleteAccount && (
+              <TouchableOpacity
+                onPress={() => {
+                  Alert.alert(
+                    'حذف الحساب نهائياً',
+                    'هل أنت متأكد من حذف حسابك وجميع نقاطك وبياناتك نهائياً؟ لا يمكن التراجع عن هذا الإجراء.',
+                    [
+                      { text: 'إلغاء', style: 'cancel' },
+                      {
+                        text: 'نعم، حذف نهائي',
+                        style: 'destructive',
+                        onPress: () => {
+                          onClose?.();
+                          onDeleteAccount();
+                        },
+                      },
+                    ]
+                  );
+                }}
+                style={[
+                  styles.deleteAccountBtn,
+                  { backgroundColor: C.badgeRoseBg },
+                ]}
+              >
+                <Ionicons name="trash-outline" size={16} color={C.accentRose} />
+                <Text
+                  style={{
+                    color: C.badgeRoseText,
+                    fontSize: 12.5,
+                    fontWeight: '800',
+                  }}
+                >
+                  حذف الحساب نهائياً
+                </Text>
+              </TouchableOpacity>
+            )}
           </ScrollView>
 
           <View style={[styles.footerBar, { borderTopColor: C.border }]}>
@@ -981,6 +1020,15 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 14,
     fontWeight: '800',
+  },
+  deleteAccountBtn: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 11,
+    borderRadius: 14,
+    marginTop: 6,
   },
   purchaseOverlay: {
     ...StyleSheet.absoluteFillObject,
