@@ -1834,8 +1834,8 @@ export default function StudentView({
                   />
                 </label>
 
-                {/* الإيموجيات العادية في مكانها الأصلي فوق */}
-                <div className="flex flex-wrap justify-center gap-1.5 pt-1">
+                {/* الإيموجيات العادية: سطران من 7 أشكال منظمة */}
+                <div className="grid grid-cols-7 gap-1.5 pt-1 w-full max-w-[295px] mx-auto">
                   {[
                     '👨‍🎓',
                     '👩‍🎓',
@@ -1856,7 +1856,7 @@ export default function StudentView({
                       type="button"
                       key={emo}
                       onClick={() => setEditAvatar(emo)}
-                      className={`w-8 h-8 rounded-xl text-sm flex items-center justify-center cursor-pointer border transition ${
+                      className={`h-9 w-full rounded-xl text-base flex items-center justify-center cursor-pointer border transition ${
                         editAvatar === emo
                           ? 'bg-indigo-600/30 border-indigo-400 scale-105'
                           : 'bg-slate-950 border-slate-800 hover:bg-slate-800'

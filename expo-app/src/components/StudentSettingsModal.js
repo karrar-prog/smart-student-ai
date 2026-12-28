@@ -480,25 +480,32 @@ export default function StudentSettingsModal({
             <Text style={[styles.sectionLabel, { color: C.textSecondary }]}>
               اختر صورتك الرمزية
             </Text>
-            <View style={styles.emojiGrid}>
-              {REGULAR_AVATAR_OPTIONS.map((em) => {
-                const selected = editAvatar === em;
-                return (
-                  <TouchableOpacity
-                    key={em}
-                    onPress={() => setEditAvatar(em)}
-                    style={[
-                      styles.emojiBtn,
-                      {
-                        backgroundColor: selected ? C.accentSky : C.bgCardAlt,
-                        borderColor: selected ? C.accentSky : C.border,
-                      },
-                    ]}
-                  >
-                    <Text style={{ fontSize: 20 }}>{em}</Text>
-                  </TouchableOpacity>
-                );
-              })}
+            <View style={styles.emojiRowsWrap}>
+              {[
+                REGULAR_AVATAR_OPTIONS.slice(0, 7),
+                REGULAR_AVATAR_OPTIONS.slice(7, 14),
+              ].map((row, rowIdx) => (
+                <View key={rowIdx} style={styles.emojiRow}>
+                  {row.map((em) => {
+                    const selected = editAvatar === em;
+                    return (
+                      <TouchableOpacity
+                        key={em}
+                        onPress={() => setEditAvatar(em)}
+                        style={[
+                          styles.emojiBtn,
+                          {
+                            backgroundColor: selected ? C.accentSky : C.bgCardAlt,
+                            borderColor: selected ? C.accentSky : C.border,
+                          },
+                        ]}
+                      >
+                        <Text style={{ fontSize: 20 }}>{em}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              ))}
             </View>
 
             <Text style={[styles.sectionLabel, { color: C.accentAmber }]}>
@@ -928,14 +935,16 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     textAlign: 'right',
   },
-  emojiGrid: {
+  emojiRowsWrap: {
+    gap: 8,
+  },
+  emojiRow: {
     flexDirection: 'row-reverse',
-    flexWrap: 'wrap',
-    gap: 6,
+    gap: 7,
   },
   emojiBtn: {
-    width: 40,
-    height: 40,
+    flex: 1,
+    height: 44,
     borderRadius: 13,
     borderWidth: 1,
     alignItems: 'center',
