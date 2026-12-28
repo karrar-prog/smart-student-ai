@@ -265,18 +265,6 @@ export default function StudentSettingsModal({
                     />
                   ))}
                 </View>
-                {isRareSelected && (
-                  <Text
-                    style={{
-                      color: C.textMuted,
-                      fontSize: 10.5,
-                      fontWeight: '700',
-                      textAlign: 'center',
-                    }}
-                  >
-                    تغيير اللون معطّل مع الشخصيات النادرة
-                  </Text>
-                )}
               </View>
 
               <TouchableOpacity
