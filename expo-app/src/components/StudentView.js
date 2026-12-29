@@ -159,12 +159,9 @@ export default function StudentView({
     [dbState?.students, student?.schoolId, student?.stageId]
   );
 
-  const schoolStudents = useMemo(
-    () =>
-      (dbState?.students || []).filter(
-        (s) => s.status === 'approved' && s.schoolId === student?.schoolId
-      ),
-    [dbState?.students, student?.schoolId]
+  const allApprovedStudents = useMemo(
+    () => (dbState?.students || []).filter((s) => s.status === 'approved'),
+    [dbState?.students]
   );
 
   const pendingInvitations = useMemo(() => {
@@ -1627,7 +1624,7 @@ export default function StudentView({
         {activeTab === 'leaderboard' && (
           <StudentLeaderboardTab
             student={student}
-            classmates={classmates}
+            classmates={allApprovedStudents}
             theme={theme}
             fontScale={fontScale}
           />
