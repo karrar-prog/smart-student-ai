@@ -1281,33 +1281,48 @@ export function loginOrRegisterStudent(name, code) {
   const cleanCode = normalizeStudentCode(code);
   const normName = normalizeStudentName(cleanName);
 
+  if (!cleanName || !cleanCode) {
+    return { error: 'يرجى إدخال الاسم الكامل والرمز السري.' };
+  }
+
   const matchingByName = (state.students || []).filter(
     (s) => normalizeStudentName(s.name) === normName
   );
 
   if (matchingByName.length > 0) {
+    // التحقق الصارم: يجب تطابق الاسم والرمز السري معاً للدخول إلى الحساب المسجّل
+    const matchingByNameAndCode = matchingByName.filter(
+      (s) => normalizeStudentCode(s.code) === cleanCode
+    );
+
+    if (matchingByNameAndCode.length === 0) {
+      return {
+        error:
+          'الرمز السري غير صحيح لهذا الحساب! يجب إدخال نفس الاسم ونفس الرمز السري المسجل.',
+      };
+    }
+
     const statusRank = { approved: 3, pending: 2, none: 1, rejected: 0 };
-    const sortedMatches = [...matchingByName].sort((a, b) => {
+    const sortedMatches = [...matchingByNameAndCode].sort((a, b) => {
       const rankDiff =
         (statusRank[b.status] ?? 0) - (statusRank[a.status] ?? 0);
       if (rankDiff !== 0) return rankDiff;
-      const codeMatchA = normalizeStudentCode(a.code) === cleanCode ? 1 : 0;
-      const codeMatchB = normalizeStudentCode(b.code) === cleanCode ? 1 : 0;
-      if (codeMatchB !== codeMatchA) return codeMatchB - codeMatchA;
       return (b.points || 0) - (a.points || 0);
     });
 
     const primary = sortedMatches[0];
     const maxPoints = Math.max(
-      ...matchingByName.map((s) => Number(s.points) || 0)
+      ...matchingByNameAndCode.map((s) => Number(s.points) || 0)
     );
-    const maxWins = Math.max(...matchingByName.map((s) => Number(s.wins) || 0));
+    const maxWins = Math.max(
+      ...matchingByNameAndCode.map((s) => Number(s.wins) || 0)
+    );
     const maxQuizzes = Math.max(
-      ...matchingByName.map((s) => Number(s.quizzesCompleted) || 0)
+      ...matchingByNameAndCode.map((s) => Number(s.quizzesCompleted) || 0)
     );
     const mergedUnlocked = Array.from(
       new Set(
-        matchingByName.flatMap((s) =>
+        matchingByNameAndCode.flatMap((s) =>
           Array.isArray(s.unlockedAvatars) ? s.unlockedAvatars : []
         )
       )
@@ -1316,7 +1331,7 @@ export function loginOrRegisterStudent(name, code) {
     const updatedStudent = {
       ...primary,
       name: primary.name || cleanName,
-      code: cleanCode,
+      code: primary.code || cleanCode,
       points: maxPoints,
       wins: maxWins,
       quizzesCompleted: maxQuizzes,
@@ -1324,7 +1339,7 @@ export function loginOrRegisterStudent(name, code) {
       lastLoginAt: Date.now(),
     };
 
-    const duplicateIds = matchingByName
+    const duplicateIds = matchingByNameAndCode
       .filter((s) => s.id !== primary.id)
       .map((s) => s.id);
 
