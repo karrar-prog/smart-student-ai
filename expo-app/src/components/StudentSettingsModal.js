@@ -4,6 +4,7 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  Pressable,
   ScrollView,
   Modal,
   StyleSheet,
@@ -204,6 +205,8 @@ export default function StudentSettingsModal({
       onRequestClose={onClose}
     >
       <View style={[styles.overlay, { backgroundColor: C.bgOverlay }]}>
+        {/* الضغط خارج مربع الإعدادات يغلق النافذة بسلاسة دون التأثير على التمرير أو الشريط */}
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         {/* مستطيل قصير قابل للتمرير للأعلى بتصميم Apple Sheet النظيف */}
         <View
           style={[
@@ -770,6 +773,10 @@ export default function StudentSettingsModal({
 
         {!!pendingPurchase && (
           <View style={styles.purchaseOverlay}>
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              onPress={() => setPendingPurchase(null)}
+            />
             <View
               style={[
                 styles.purchaseCard,
