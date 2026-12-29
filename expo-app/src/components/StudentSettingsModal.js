@@ -704,14 +704,14 @@ export default function StudentSettingsModal({
                 fontScale={currentFontScale}
                 buttons={[
                   {
-                    text: 'إلغاء',
-                    variant: 'secondary',
-                    onPress: () => setDeleteStep(0),
-                  },
-                  {
                     text: 'حذف',
                     variant: 'danger',
                     onPress: () => setDeleteStep(2),
+                  },
+                  {
+                    text: 'إلغاء',
+                    variant: 'secondary',
+                    onPress: () => setDeleteStep(0),
                   },
                 ]}
               />
@@ -737,11 +737,6 @@ export default function StudentSettingsModal({
                 fontScale={currentFontScale}
                 buttons={[
                   {
-                    text: 'إلغاء',
-                    variant: 'secondary',
-                    onPress: () => setDeleteStep(0),
-                  },
-                  {
                     text: 'حذف',
                     variant: 'danger',
                     onPress: () => {
@@ -749,6 +744,11 @@ export default function StudentSettingsModal({
                       onClose?.();
                       onDeleteAccount?.();
                     },
+                  },
+                  {
+                    text: 'إلغاء',
+                    variant: 'secondary',
+                    onPress: () => setDeleteStep(0),
                   },
                 ]}
               />
