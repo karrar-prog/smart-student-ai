@@ -17,6 +17,7 @@ import {
   DEFAULT_FONT_SCALE,
   APPLE_CARD_SHADOW,
   APPLE_SOFT_SHADOW,
+  useTabletLayout,
 } from '../theme';
 import {
   loginAdmin,
@@ -34,6 +35,7 @@ export default function AuthView({
   fontScale = DEFAULT_FONT_SCALE,
 }) {
   const C = getThemePalette(theme);
+  const { isTablet } = useTabletLayout();
   const [activeTab, setActiveTab] = useState('student');
 
   const [studentName, setStudentName] = useState('');
@@ -135,9 +137,10 @@ export default function AuthView({
     }
   };
 
+  const studentAccent = C.isLight ? '#4338CA' : '#6366F1';
   const activeAccent =
     activeTab === 'student'
-      ? C.accentSky
+      ? studentAccent
       : activeTab === 'teacher'
       ? C.accentEmerald
       : C.accentAmber;
@@ -181,10 +184,11 @@ export default function AuthView({
         </View>
 
         {/* الهوية البصرية الهادئة والملونة للأطفال */}
-        <View style={styles.heroBox}>
+        <View style={[styles.heroBox, isTablet && { marginBottom: 28 }]}>
           <View
             style={[
               styles.logoSquircle,
+              isTablet && { width: 100, height: 100, borderRadius: 30 },
               {
                 backgroundColor: C.bgCard,
                 borderColor: C.border,
@@ -192,55 +196,30 @@ export default function AuthView({
               APPLE_CARD_SHADOW,
             ]}
           >
-            <SmartBookIcon size={50} />
+            <SmartBookIcon size={isTablet ? 58 : 50} />
           </View>
           <Text
             style={[
               styles.appTitle,
-              { color: C.text, fontSize: sf(25, fontScale) },
+              { color: C.text, fontSize: sf(isTablet ? 29 : 25, fontScale) },
             ]}
           >
             مساعد الطالب الذكي
           </Text>
-          <Text
-            style={[
-              styles.appSubtitle,
-              { color: C.textMuted, fontSize: sf(13, fontScale) },
-            ]}
-          >
-            تعلّم بذكاء، استمع بالفصحى، وتحدَّ أصدقاءك بمرح
-          </Text>
-
-          {/* شارات ألوان مبهجة وهادئة للأطفال */}
-          <View style={styles.kidsHighlightsRow}>
-            {[
-              { icon: 'sparkles', label: 'معلم ذكي', bg: C.badgeIndigoBg, fg: C.badgeIndigoText },
-              { icon: 'volume-high', label: 'صوت فصيح', bg: C.badgeSkyBg, fg: C.badgeSkyText },
-              { icon: 'trophy', label: 'تحديات مرحة', bg: C.badgeAmberBg, fg: C.badgeAmberText },
-            ].map((pill, i) => (
-              <View
-                key={i}
-                style={[styles.kidBadge, { backgroundColor: pill.bg }]}
-              >
-                <Ionicons name={pill.icon} size={12} color={pill.fg} />
-                <Text
-                  style={{
-                    color: pill.fg,
-                    fontSize: sf(10.5, fontScale),
-                    fontWeight: '800',
-                  }}
-                >
-                  {pill.label}
-                </Text>
-              </View>
-            ))}
-          </View>
         </View>
 
         {/* بطاقة تسجيل الدخول — Apple Inset Card */}
         <View
           style={[
             styles.card,
+            isTablet && {
+              maxWidth: 560,
+              width: '100%',
+              alignSelf: 'center',
+              padding: 26,
+              gap: 18,
+              borderRadius: 28,
+            },
             { backgroundColor: C.bgCard, borderColor: C.border },
             APPLE_CARD_SHADOW,
           ]}
@@ -253,7 +232,7 @@ export default function AuthView({
             ]}
           >
             {[
-              { id: 'student', label: 'الطالب', icon: 'school-outline', color: C.accentSky },
+              { id: 'student', label: 'الطالب', icon: 'school-outline', color: studentAccent },
               { id: 'teacher', label: 'الأستاذ', icon: 'book-outline', color: C.accentEmerald },
               { id: 'admin', label: 'الإدارة', icon: 'shield-checkmark-outline', color: C.accentAmber },
             ].map((tab) => {
@@ -345,7 +324,7 @@ export default function AuthView({
                   { backgroundColor: C.bgInput, borderColor: C.border },
                 ]}
               >
-                <Ionicons name="person-outline" size={18} color={C.accentSky} />
+                <Ionicons name="person-outline" size={18} color={studentAccent} />
                 <TextInput
                   value={studentName}
                   onChangeText={setStudentName}
@@ -397,18 +376,6 @@ export default function AuthView({
                   onSubmitEditing={handleSubmit}
                 />
               </View>
-
-              <Text
-                style={{
-                  color: C.textMuted,
-                  fontSize: sf(11.5, fontScale),
-                  textAlign: 'right',
-                  lineHeight: sf(18, fontScale),
-                  marginTop: 2,
-                }}
-              >
-                يتم إنشاء حساب جديد تلقائياً للطالب الجديد، واسترجاع النقاط والدروس للطلاب المسجلين.
-              </Text>
             </View>
           )}
 
@@ -580,12 +547,15 @@ export default function AuthView({
         <View style={styles.footerBox}>
           <Text
             style={{
-              color: C.textMuted,
-              fontSize: sf(12, fontScale),
-              fontWeight: '600',
+              color: C.text,
+              fontSize: sf(13, fontScale),
+              fontWeight: '800',
             }}
           >
-            تمت البرمجة بواسطة مجتبى كرار
+            تمت البرمجة بواسطة{' '}
+            <Text style={{ color: activeAccent, fontWeight: '900' }}>
+              مجتبى كرار
+            </Text>
           </Text>
         </View>
       </ScrollView>
@@ -631,27 +601,6 @@ const styles = StyleSheet.create({
   appTitle: {
     fontWeight: '900',
     textAlign: 'center',
-    marginBottom: 6,
-  },
-  appSubtitle: {
-    textAlign: 'center',
-    lineHeight: 20,
-    fontWeight: '600',
-  },
-  kidsHighlightsRow: {
-    flexDirection: 'row-reverse',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: 7,
-    marginTop: 12,
-  },
-  kidBadge: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
   },
   card: {
     borderRadius: 26,
