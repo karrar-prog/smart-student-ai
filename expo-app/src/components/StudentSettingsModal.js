@@ -688,6 +688,10 @@ export default function StudentSettingsModal({
 
         {deleteStep === 1 && (
           <View style={styles.purchaseOverlay}>
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              onPress={() => setDeleteStep(0)}
+            />
             <View style={{ width: '100%', maxWidth: 336 }}>
               <AppDialogCard
                 title="هل تريد حقاً حذف حسابك نهائياً؟"
@@ -717,6 +721,10 @@ export default function StudentSettingsModal({
 
         {deleteStep === 2 && (
           <View style={styles.purchaseOverlay}>
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              onPress={() => setDeleteStep(0)}
+            />
             <View style={{ width: '100%', maxWidth: 336 }}>
               <AppDialogCard
                 title="هل تريد حقاً حذف حسابك؟"
@@ -750,6 +758,10 @@ export default function StudentSettingsModal({
 
         {!!innerDialog && (
           <View style={styles.purchaseOverlay}>
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              onPress={() => setInnerDialog(null)}
+            />
             <View style={{ width: '100%', maxWidth: 336 }}>
               <AppDialogCard
                 title={innerDialog.title}
@@ -960,7 +972,11 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   lockOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
     backgroundColor: 'rgba(15, 23, 42, 0.52)',
     borderRadius: 12,
     alignItems: 'center',
@@ -1058,7 +1074,13 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   purchaseOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    zIndex: 20,
+    elevation: 20,
     backgroundColor: 'rgba(0,0,0,0.58)',
     justifyContent: 'center',
     alignItems: 'center',
